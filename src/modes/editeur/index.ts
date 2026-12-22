@@ -2,7 +2,7 @@ import '@fontsource/jersey-15/400.css';
 import '../rpg/style.css';
 import './style.css';
 import { eventIds, formatDate, innerCarte, isObj, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
-import { DECORS, type ElementCarte, type Evenement, type Retro } from '../../retro/types';
+import { DECORS, type ElementCarte, type Evenement, type Personnage, type Retro } from '../../retro/types';
 import { DEFAULT_RETRO } from '../../config';
 import { EN_LIGNE, estProjet, PAGE_PROJETS } from '../../enligne/adresse';
 import { fusionner } from '../../enligne/fusion';
@@ -38,11 +38,20 @@ export const mount: Mount = (root, initial, menu) => {
   const { mat: terrain } = buildTerrain();
   const { spriteFor } = createSprites();
   const looks = new Map(initial.personnages.map((p) => [p, buildCharacter(p)]));
+  // Le même personnage garde le même dessin d'une lecture à l'autre. Un fichier importé peut en amener d'autres.
+  const connus = new Map(initial.personnages.map((p) => [JSON.stringify(p), p]));
+  const reconnaitre = (p: Personnage): Personnage => {
+    const cle = JSON.stringify(p), deja = connus.get(cle);
+    if (deja) return deja;
+    connus.set(cle, p);
+    looks.set(p, buildCharacter(p));
+    return p;
+  };
   const thumb = createThumbs(), ground = createGround();
 
   // ——— Document en cours : la carte, les événements et les autres textes. ———
   // Chaque modification crée de nouvelles listes : l'historique garde les anciennes.
-  // `textes` : titre, sousTitre, mois et chiffres, tels qu'écrits dans retro.json.
+  // `textes` : tout le reste de retro.json (titre, mois, chiffres, personnages, année…), tel qu'il est écrit.
   interface Doc { elements: ElementCarte[]; events: Obj[]; textes: Obj }
   const raw = JSON.parse(initial.source) as Obj, rawEvents = (raw.evenements ?? []) as Obj[], ids = eventIds(rawEvents);
   // En local, on écrit dans les fichiers du projet. Sur le site, tout reste dans le navigateur et repart en fichier.
@@ -54,13 +63,15 @@ export const mount: Mount = (root, initial, menu) => {
   let docId = initial.id;
   const baseId = initial.id === PERSO ? readPerso()?.base ?? DEFAULT_RETRO : initial.id;
   const chrono = (list: Obj[]) => [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const TEXTES = ['titre', 'sousTitre', 'mois', 'chiffres'];
-  const lesTextes = (o: Obj): Obj => Object.fromEntries(TEXTES.filter((k) => k in o).map((k) => [k, o[k]]));
+  const lesTextes = ({ evenements: _, carte: __, ...reste }: Obj): Obj => reste;
   let textes = lesTextes(raw);
   /** retro.json avec d'autres textes. Un texte vidé disparaît du fichier. */
-  const withTexts = (t: Obj): Obj => { const o = { ...raw, ...t }; for (const k of TEXTES) if (!(k in t)) delete o[k]; return o; };
+  const withTexts = (t: Obj): Obj => { const o = { ...raw, ...t }; for (const k in lesTextes(o)) if (!(k in t)) delete o[k]; return o; };
   /** Les données du jeu pour une liste d'événements. */
-  const read = (list: Obj[], t = textes): Retro => ({ ...parseRetro(initial.id, { ...withTexts(t), evenements: list }, retroFolder(baseId)), carte: initial.carte, personnages: initial.personnages });
+  const read = (list: Obj[], t = textes): Retro => {
+    const r = parseRetro(initial.id, { ...withTexts(t), evenements: list }, retroFolder(baseId));
+    return { ...r, carte: initial.carte, personnages: r.personnages.map(reconnaitre) };
+  };
   // Un id écrit noir sur blanc : changer la date ou le titre ne défait plus le lien avec la carte.
   let events: Obj[] = rawEvents.map((e, i) => ({ id: ids[i], ...e }));
   let retro = read(events), eventById = new Map(retro.evenements.map((e) => [e.id, e]));
@@ -135,13 +146,14 @@ export const mount: Mount = (root, initial, menu) => {
       const ancien = enLigne && d.basis !== basis && d.depart && d.version ? { depart: d.depart, version: d.version } : null;
       if (d.basis !== basis && !ancien && !confirm("Un travail non enregistré existe, mais les fichiers ont changé depuis. Le reprendre quand même ? Sinon, il sera effacé.")) { localStorage.removeItem(draftKey()); return false; }
       const known = d.elements.filter((e) => ASSET.has(e.type));
-      // Un brouillon d'avant ne contient pas les textes.
-      const t = d.textes ?? textes;
+      // Un brouillon d'avant ne contient pas l'année ni les personnages : ils n'ont pas pu changer.
+      const complet = (x?: Obj): Obj => (x && 'annee' in x ? x : { ...Object.fromEntries(Object.entries(textes).filter(([k]) => !x || !['sousTitre', 'mois', 'chiffres'].includes(k))), ...x });
+      const t = complet(d.textes);
       read(d.events, t);
       past = [{ elements, events, textes }];
       setData(d.events, t);
       elements = known;
-      if (ancien) { saved = ancien.depart; version = ancien.version; savedBasis = d.basis; }
+      if (ancien) { saved = { ...ancien.depart, textes: complet(ancien.depart.textes) }; version = ancien.version; savedBasis = d.basis; }
       return true;
     } catch (e) {
       console.warn('Brouillon illisible', e);
@@ -408,11 +420,29 @@ export const mount: Mount = (root, initial, menu) => {
     give(name, text);
     say(absentes.length ? `${name} téléchargé, mais sans ${absentes.length > 1 ? `${absentes.length} photos introuvables` : 'une photo introuvable'} : ${absentes.join(', ')}` : `${name} téléchargé. Garde-le : il contient tout, photos comprises.`);
   };
+  /** Remplace le contenu d'un projet en ligne. Comme toute modification : on peut annuler, et rien ne part avant « Enregistrer ». */
+  const importOnline = async (file: File): Promise<boolean> => {
+    let brut: unknown;
+    try { brut = JSON.parse(await file.text()); } catch { brut = null; }
+    if (!isObj(brut)) throw new RetroError(`« ${file.name} » n'est pas un fichier de rétrospective.`);
+    if (parseCarte(brut)) return false;
+    parseRetro(initial.id, brut);
+    const { raw: pret, absentes } = await (await distant!).importerPhotos(docId, brut, (n) => say(`Envoi des photos… ${n}`));
+    flush();
+    const list = (pret.evenements ?? []) as Obj[], listIds = eventIds(list), nextEvents = list.map((e, i) => ({ id: listIds[i], ...e })), t = lesTextes(pret);
+    const r = { ...read(nextEvents, t), carte: innerCarte(pret) };
+    editing = null;
+    place = null;
+    commit(toCarte(buildWorld(r), r), -1, nextEvents, '', t);
+    say(absentes.length ? `Fichier importé, sans ${absentes.length > 1 ? `${absentes.length} photos introuvables` : 'une photo introuvable'}. Reste à enregistrer.` : 'Fichier importé. Reste à enregistrer.');
+    return true;
+  };
   const importHere = async () => {
     flush();
     const file = await pickFile();
     if (!file) return;
     try {
+      if (enLigne && (await importOnline(file))) return;
       const got = await importFile(file);
       if (got === 'annule') return;
       if (got === 'importee') { left = true; location.href = adresse(PERSO); return; }
@@ -424,14 +454,14 @@ export const mount: Mount = (root, initial, menu) => {
   };
   let left = false;
   const download = el('button', { class: 'key', type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
-  const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
+  const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: enLigne ? 'Remplacer le contenu de ce projet par un fichier, ou seulement sa carte' : 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
   const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: () => void leaveTo(`?mode=${vue}`) });
   const onlineB = el('button', { class: 'key', type: 'button', text: 'Mettre en ligne', title: 'Pour y travailler à plusieurs, avec un compte', onclick: () => { flush(); if (keep()) location.href = PAGE_PROJETS; } });
   const vues = ([['rpg', 'Aventure'], ['keynote', 'Keynote']] as const).map(([id, text]) => el('button', { type: 'button', class: 'ed-tab', 'data-vue': id, text, onclick: () => showVue(id) }));
   const bar = el('header', { class: 'ed-bar' },
     el('h1', { text: 'Éditeur' }), el('div', { class: 'ed-vues', role: 'group', 'aria-label': 'Ce que montre l\'éditeur' }, ...vues), status,
-    undoB, redoB, autoB, clearB, enLigne ? null : importB, project || enLigne ? download : null, EN_LIGNE && !project && !enLigne ? onlineB : null, saveB, playB, menu);
+    undoB, redoB, autoB, clearB, importB, project || enLigne ? download : null, EN_LIGNE && !project && !enLigne ? onlineB : null, saveB, playB, menu);
 
   let message = '', messageTimer = 0;
   const say = (text: string) => { message = text; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message = ''; paintBar(); }, 6000); paintBar(); };

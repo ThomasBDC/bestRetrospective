@@ -100,6 +100,7 @@ Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins
 
 - **Modifier à plusieurs** : le propriétaire saisit l'adresse de la personne et lui envoie lui-même le lien d'invitation. Le lien ne sert qu'une fois, avec cette adresse.
 - **Enregistrer** : si quelqu'un a enregistré entre-temps, les changements des deux sont gardés. Si les deux ont changé la même chose, l'éditeur demande quelle version garder. « Enregistrer » sans rien avoir changé récupère les changements des autres.
+- **Importer** : dans l'éditeur, un fichier remplace tout le contenu du projet (ou seulement sa carte, si c'est une carte seule). On peut annuler, et les autres ne voient rien avant « Enregistrer ».
 - **Faire regarder** : un projet est privé. Le propriétaire peut créer un lien de lecture, qui s'ouvre sans compte, et le couper. Une page déjà ouverte garde ses photos six heures au plus.
 
 Le site n'envoie aucun e-mail. Les adresses ne sont donc pas vérifiées, et un mot de passe oublié se change dans Supabase (**Authentication > Users**).

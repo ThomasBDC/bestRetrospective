@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE } from '../config';
+import { DEFAULT_RETRO, SUPABASE } from '../config';
 import { innerCarte, isObj, localPhotos, parseRetro, RetroError, retroFolder, writeRetro, type Obj } from '../retro/load';
 import { mapPhotos, nomPhoto } from '../retro/perso';
 import type { Retro } from '../retro/types';
@@ -68,6 +68,9 @@ const chemins = (raw: Obj): string[] => {
 /** Le temps qu'une page ouverte garde ses photos, même si le lien de lecture est coupé entre-temps. */
 const DUREE = 6 * 3600;
 
+/** Les photos déjà rangées dans le projet ouvert. */
+const rangees = new Set<string>();
+
 /** Demande l'adresse temporaire des photos. À appeler avant de lire la rétrospective. */
 export async function ouvrirPhotos(projet: string, raw: Obj) {
   const liste = chemins(raw).map((p) => `${projet}/${p}`);
@@ -75,7 +78,11 @@ export async function ouvrirPhotos(projet: string, raw: Obj) {
     const { data, error } = await seau().createSignedUrls(liste.slice(i, i + 200), DUREE);
     // Une photo qui manque n'empêche pas d'ouvrir le reste.
     if (error) { console.warn('Photos en ligne indisponibles', error); return; }
-    for (const d of data) if (d.path && d.signedUrl) localPhotos.set(d.path.slice(projet.length + 1), d.signedUrl);
+    for (const d of data) if (d.path && d.signedUrl) {
+      const path = d.path.slice(projet.length + 1);
+      localPhotos.set(path, d.signedUrl);
+      rangees.add(path);
+    }
   }
 }
 async function envoyer(projet: string, path: string, blob: Blob) {
@@ -95,7 +102,35 @@ export async function ajouterPhoto(projet: string, nom: string, blob: Blob): Pro
   const path = nomPhoto(nom, blob);
   await envoyer(projet, path, blob);
   localPhotos.set(path, URL.createObjectURL(blob));
+  rangees.add(path);
   return path;
+}
+
+/** Va chercher une photo citée par un fichier : écrite dedans, gardée dans ce navigateur ou présente sur le site. */
+async function retrouver(src: string, base: string): Promise<Blob | null> {
+  try {
+    const res = await fetch(localPhotos.get(src) ?? (/^(data:|\/)/.test(src) ? src : retroFolder(base) + src)), blob = await res.blob();
+    if (res.ok && blob.type.startsWith('image/')) return blob;
+  } catch (e) {
+    console.warn(e);
+  }
+  if (src.startsWith('data:')) throw new Error("une photo du fichier n'est pas une image lisible");
+  return null;
+}
+/** Range dans un projet les photos d'un fichier importé. `absentes` : celles qu'on n'a pas retrouvées. */
+export async function importerPhotos(projet: string, raw: Obj, progres: (n: number) => void): Promise<{ raw: Obj; absentes: string[] }> {
+  const faites = new Map<string, string>(), absentes: string[] = [];
+  const pret = await mapPhotos(raw, async (src) => {
+    if (/^https?:/.test(src) || rangees.has(src) || absentes.includes(src)) return src;
+    if (faites.has(src)) return faites.get(src)!;
+    const blob = await retrouver(src, DEFAULT_RETRO);
+    if (!blob) { absentes.push(src); return src; }
+    progres(faites.size + 1);
+    const path = await ajouterPhoto(projet, 'importee', blob);
+    faites.set(src, path);
+    return path;
+  });
+  return { raw: pret, absentes };
 }
 
 // ——— Projets ———
@@ -133,15 +168,12 @@ export async function creer(raw: Obj, base: string): Promise<{ id: string; absen
     if (/^https?:/.test(src)) return src;
     let p = photos.get(src);
     if (!p) {
-      try {
-        const res = await fetch(localPhotos.get(src) ?? (/^(data:|\/)/.test(src) ? src : retroFolder(base) + src)), blob = await res.blob();
-        if (!res.ok || !blob.type.startsWith('image/')) throw new Error();
-        p = { path: nomPhoto('photo', blob), blob };
-      } catch {
-        if (src.startsWith('data:')) throw new Error("une photo du fichier n'est pas une image lisible");
+      const blob = absentes.includes(src) ? null : await retrouver(src, base);
+      if (!blob) {
         if (!absentes.includes(src)) absentes.push(src);
         return src;
       }
+      p = { path: nomPhoto('photo', blob), blob };
       photos.set(src, p);
     }
     return p.path;

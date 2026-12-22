@@ -3,8 +3,8 @@ import { NOMS_MOIS, type ElementCarte } from '../retro/types';
 
 /**
  * Deux personnes sont parties de la même version (`base`) : on garde les changements des deux.
- * Il n'y a conflit que si elles ont changé différemment la même chose : un événement, un titre, un mois, les chiffres
- * ou la place d'un objet relié à un événement.
+ * Il n'y a conflit que si elles ont changé différemment la même chose : un événement, un titre, un mois, les chiffres,
+ * la place d'un objet relié à un événement, ou ce qu'amène un fichier importé (année, personnages).
  */
 export interface Contenu { elements: ElementCarte[]; events: Obj[]; textes: Obj }
 export type Camp = 'moi' | 'autre';
@@ -45,6 +45,11 @@ export function fusionner(base: Contenu, moi: Contenu, autre: Contenu): { confli
   const simples = (['titre', 'sousTitre'] as const).map((k) => {
     const [b, m, a] = [base, moi, autre].map((c) => c.textes[k] as string | undefined);
     return [k, trois(k, b, m, a, () => ({ nom: k === 'titre' ? 'Titre' : 'Sous-titre', moi: [m || 'Vide'], autre: [a || 'Vide'] }))] as const;
+  });
+  // L'année, les personnages et ce que le site ne connaît pas : ils ne changent que par un import.
+  const autres = [...new Set([...Object.keys(autre.textes), ...Object.keys(moi.textes), ...Object.keys(base.textes)])].filter((k) => !['titre', 'sousTitre', 'mois', 'chiffres'].includes(k)).map((k) => {
+    const dire = (v: unknown) => [v === undefined ? 'Vide' : Array.isArray(v) ? v.map((x: unknown) => (isObj(x) ? String(x.nom ?? '?') : String(x))).join(', ') || 'Vide' : isObj(v) ? texte(v).slice(0, 160) : String(v)];
+    return [k, trois(`autre:${k}`, base.textes[k], moi.textes[k], autre.textes[k], () => ({ nom: k === 'annee' ? 'Année' : k === 'personnages' ? 'Personnages' : k, moi: dire(moi.textes[k]), autre: dire(autre.textes[k]) }))] as const;
   });
   const chiffres = trois('chiffres', ...listeChiffres(base, moi, autre), () => {
     const dire = (c: Contenu) => liste(c).map((x) => `${String(x.valeur)} : ${String(x.legende)}`);
@@ -89,11 +94,17 @@ export function fusionner(base: Contenu, moi: Contenu, autre: Contenu): { confli
       const garder = <T>(x: T | undefined): x is T => x !== undefined;
       const events = evenements.map((f) => f(choix)).filter(garder), ids = new Set(events.map((e) => String(e.id)));
       const textes: Obj = { ...autre.textes };
-      for (const [k, f] of simples) { const v = f(choix); if (v === undefined) delete textes[k]; else textes[k] = v; }
+      for (const [k, f] of [...simples, ...autres]) { const v = f(choix); if (v === undefined) delete textes[k]; else textes[k] = v; }
       const m = Object.fromEntries(lesMois.map(([n, f]) => [n, f(choix)] as const).filter(([, v]) => v !== undefined));
       if (Object.keys(m).length) textes.mois = m; else delete textes.mois;
       const c = chiffres(choix);
       if (c?.length) textes.chiffres = c; else delete textes.chiffres;
+      // Un événement gardé peut faire parler quelqu'un que l'autre version n'a plus : on le garde aussi.
+      const gens = (c: { textes: Obj }) => (Array.isArray(c.textes.personnages) ? (c.textes.personnages as Obj[]) : []), la = new Set(gens({ textes }).map((p) => p.id));
+      for (const { paroles } of events) for (const p of Array.isArray(paroles) ? (paroles as Obj[]) : []) {
+        const qui = la.has(p.qui) ? undefined : [moi, autre, base].flatMap(gens).find((x) => x.id === p.qui);
+        if (qui) { textes.personnages = [...gens({ textes }), qui]; la.add(p.qui); }
+      }
       // L'événement a disparu d'un côté et son objet a bougé de l'autre : l'objet s'en va avec lui.
       const elements = [...objets.map((f) => f(choix)).filter(garder).filter((e) => !e.evenement || ids.has(e.evenement)), ...decor];
       return { elements, events, textes };

@@ -52,6 +52,19 @@ describe('fusion de deux versions', () => {
     expect(n(meme, 'arbre')).toBe(1);
   });
 
+  it("suit l'année et les personnages d'un fichier importé, sans faire taire un événement gardé", () => {
+    const lou = { id: 'lou', nom: 'Lou' }, zoe = { id: 'zoe', nom: 'Zoé' };
+    const depart = avec({ textes: { ...base.textes, annee: 2026, personnages: [lou] }, events: [{ ...a, paroles: [{ qui: 'lou', dit: 'Oui' }] }, b] });
+    const importe: Contenu = { events: [{ id: 'z', date: '2025-01-01', titre: 'Z' }], elements: [sign], textes: { titre: 'Autre', annee: 2025, personnages: [zoe] } };
+    // Rien changé de mon côté : je reçois l'import tel quel.
+    expect(fusionner(depart, depart, importe).resultat()).toEqual(importe);
+    const f = fusionner(depart, { ...depart, events: [{ ...depart.events[0], titre: 'A2' }, b] }, importe);
+    expect(f.conflits.map((c) => c.cle)).toEqual(['evenement:a']);
+    const r = f.resultat(new Map([['evenement:a', 'moi']]));
+    expect([r.textes.annee, r.textes.personnages]).toEqual([2025, [zoe, lou]]);
+    expect(f.resultat(new Map([['evenement:a', 'autre']])).textes.personnages).toEqual([zoe]);
+  });
+
   it('assemble les chiffres ajoutés ou corrigés de chaque côté', () => {
     const [un, deux] = base.textes.chiffres as { valeur: string; legende: string }[], neuf = (v: string) => ({ valeur: v, legende: 'neuf' });
     const moi = avec({ textes: { ...base.textes, chiffres: [{ ...un, valeur: '10' }, deux, neuf('3')] } });
