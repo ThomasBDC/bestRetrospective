@@ -1,12 +1,16 @@
 import '@fontsource/jersey-15/400.css';
 import '../rpg/style.css';
 import './style.css';
-import { eventIds, formatDate, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
+import { eventIds, formatDate, isObj, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
 import { DECORS, type ElementCarte, type Evenement, type Retro } from '../../retro/types';
 import { DEFAULT_RETRO } from '../../config';
 import { exportFile, importFile, keepPhoto, pickFile, readPerso, writePerso } from '../../retro/perso';
+import { keynote, type Keynote } from '../keynote';
+import keynoteCss from '../keynote/style.css?inline';
+import { chapitre } from '../keynote/plan';
 import type { Mount } from '../registry';
 import { eventForm, shrink } from './evenement';
+import { texteForm } from './textes';
 import { createGround } from '../rpg/render/ground';
 import { buildCharacter } from '../rpg/render/people';
 import { createThumbs, layOut, type Item } from '../rpg/render/scene';
@@ -22,33 +26,46 @@ type Load =
   | { how: 'new'; type: string; v: number; evenement?: string }
   | { how: 'move'; index: number; fromX: number; fromY: number };
 
+/** Ce qu'on modifie quand ce n'est pas un événement : les textes de la rétrospective, un mois (0 à 11) ou un chiffre. */
+type Place = { genre: 'titre' } | { genre: 'mois' | 'chiffre'; i: number };
+type Vue = 'rpg' | 'keynote';
+
 export const mount: Mount = (root, initial, menu) => {
   const { mat: terrain } = buildTerrain();
   const { spriteFor } = createSprites();
   const looks = new Map(initial.personnages.map((p) => [p, buildCharacter(p)]));
   const thumb = createThumbs(), ground = createGround();
 
-  // ——— Document en cours : la carte et les événements. ———
+  // ——— Document en cours : la carte, les événements et les autres textes. ———
   // Chaque modification crée de nouvelles listes : l'historique garde les anciennes.
-  interface Doc { elements: ElementCarte[]; events: Obj[] }
+  // `textes` : titre, sousTitre, mois et chiffres, tels qu'écrits dans retro.json.
+  interface Doc { elements: ElementCarte[]; events: Obj[]; textes: Obj }
   const raw = JSON.parse(initial.source) as Obj, rawEvents = (raw.evenements ?? []) as Obj[], ids = eventIds(rawEvents);
   // En local, on écrit dans les fichiers du projet. Sur le site, tout reste dans le navigateur et repart en fichier.
   const project = import.meta.env.DEV && initial.id !== PERSO;
   let docId = initial.id;
   const baseId = initial.id === PERSO ? readPerso()?.base ?? DEFAULT_RETRO : initial.id;
   const chrono = (list: Obj[]) => [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const TEXTES = ['titre', 'sousTitre', 'mois', 'chiffres'];
+  let textes: Obj = Object.fromEntries(TEXTES.filter((k) => k in raw).map((k) => [k, raw[k]]));
+  /** retro.json avec d'autres textes. Un texte vidé disparaît du fichier. */
+  const withTexts = (t: Obj): Obj => { const o = { ...raw, ...t }; for (const k of TEXTES) if (!(k in t)) delete o[k]; return o; };
   /** Les données du jeu pour une liste d'événements. */
-  const read = (list: Obj[]): Retro => ({ ...parseRetro(initial.id, { ...raw, evenements: list }, retroFolder(baseId)), carte: initial.carte, personnages: initial.personnages });
+  const read = (list: Obj[], t = textes): Retro => ({ ...parseRetro(initial.id, { ...withTexts(t), evenements: list }, retroFolder(baseId)), carte: initial.carte, personnages: initial.personnages });
   // Un id écrit noir sur blanc : changer la date ou le titre ne défait plus le lien avec la carte.
   let events: Obj[] = rawEvents.map((e, i) => ({ id: ids[i], ...e }));
   let retro = read(events), eventById = new Map(retro.evenements.map((e) => [e.id, e]));
   // On part du monde complet, événements placés d'office compris : tout devient modifiable.
   let elements: ElementCarte[] = toCarte(buildWorld(retro), retro);
-  let saved: Doc = { elements, events }, hasCarte = !!retro.carte, source = initial.source;
+  let saved: Doc = { elements, events, textes }, hasCarte = !!retro.carte, source = initial.source;
   let past: Doc[] = [], future: Doc[] = [], lastField = '';
   let world!: World, items: Item[] = [], selected = -1, armed: Load | null = null, editing: string | null = null;
+  /** Le formulaire ouvert, quand ce n'est pas celui d'un événement. */
+  let place: Place | null = null;
+  let vue: Vue = new URLSearchParams(location.search).get('vue') === 'keynote' ? 'keynote' : 'rpg';
+  const adresse = (id: string) => `?mode=editeur&retro=${id}${vue === 'keynote' ? '&vue=keynote' : ''}`;
 
-  const dirty = () => elements !== saved.elements || events !== saved.events;
+  const dirty = () => elements !== saved.elements || events !== saved.events || textes !== saved.textes;
   const rebuild = () => {
     world = buildWorld({ ...retro, carte: elements }, false);
     items = layOut(world, retro, spriteFor, looks);
@@ -56,19 +73,21 @@ export const mount: Mount = (root, initial, menu) => {
     keepDraft();
     paintPanel();
     paintBar();
+    paintKeynote();
   };
-  const setEvents = (next: Obj[]) => {
-    if (next === events) return;
-    retro = read(next);
+  const setData = (next: Obj[], t: Obj) => {
+    if (next === events && t === textes) return;
+    retro = read(next, t);
     events = next;
+    textes = t;
     eventById = new Map(retro.evenements.map((e) => [e.id, e]));
   };
   /** `field` : des retouches successives du même champ ne comptent que pour une seule annulation. */
-  const commit = (next: ElementCarte[], select = -1, nextEvents = events, field = '') => {
-    if (!field || field !== lastField) past = [...past.slice(-199), { elements, events }];
+  const commit = (next: ElementCarte[], select = -1, nextEvents = events, field = '', nextTexts = textes) => {
+    if (!field || field !== lastField) past = [...past.slice(-199), { elements, events, textes }];
     lastField = field;
     future = [];
-    setEvents(nextEvents);
+    setData(nextEvents, nextTexts);
     elements = next;
     selected = select;
     rebuild();
@@ -76,13 +95,13 @@ export const mount: Mount = (root, initial, menu) => {
   const travel = (from: Doc[], to: Doc[]) => {
     const d = from.pop();
     if (!d) return;
-    to.push({ elements, events });
-    setEvents(d.events);
+    to.push({ elements, events, textes });
+    setData(d.events, d.textes);
     elements = d.elements;
     selected = -1;
     lastField = '';
     rebuild();
-    if (editing) openForm(editing, false);
+    if (editing) openForm(editing, false); else if (place) openPlace(place, false);
   };
   const undo = () => travel(past, future), redo = () => travel(future, past);
 
@@ -91,7 +110,7 @@ export const mount: Mount = (root, initial, menu) => {
   let draftKept = true;
   const keepDraft = () => {
     try {
-      if (dirty()) localStorage.setItem(draftKey(), JSON.stringify({ basis: savedBasis, elements, events }));
+      if (dirty()) localStorage.setItem(draftKey(), JSON.stringify({ basis: savedBasis, elements, events, textes }));
       else localStorage.removeItem(draftKey());
       draftKept = true;
     } catch {
@@ -105,9 +124,11 @@ export const mount: Mount = (root, initial, menu) => {
       if (!d) return false;
       if (d.basis !== basis && !confirm("Un travail non enregistré existe, mais les fichiers ont changé depuis. Le reprendre quand même ? Sinon, il sera effacé.")) { localStorage.removeItem(draftKey()); return false; }
       const known = d.elements.filter((e) => ASSET.has(e.type));
-      read(d.events);
-      past = [{ elements, events }];
-      setEvents(d.events);
+      // Un brouillon d'avant ne contient pas les textes.
+      const t = d.textes ?? textes;
+      read(d.events, t);
+      past = [{ elements, events, textes }];
+      setData(d.events, t);
       elements = known;
       return true;
     } catch (e) {
@@ -176,7 +197,7 @@ export const mount: Mount = (root, initial, menu) => {
     show(id);
   };
   const addEvent = () => {
-    const month = zoneAt(Math.max(0, Math.min(W - 1, Math.floor((camX + vw() / 2) / TILE))), Math.max(0, Math.min(H - 1, Math.floor((camY + vh() / 2) / TILE))));
+    const seen = vue === 'keynote' ? apercu?.mois() ?? -1 : -1, month = vue === 'keynote' ? Math.max(0, seen) : zoneAt(Math.max(0, Math.min(W - 1, Math.floor((camX + vw() / 2) / TILE))), Math.max(0, Math.min(H - 1, Math.floor((camY + vh() / 2) / TILE))));
     const id = `e-${Date.now().toString(36)}`, next = [...events, { id, date: `${retro.annee}-${String(month + 1).padStart(2, '0')}-01`, titre: 'Nouvel événement' }];
     const list = autoPlace(elements, next, id);
     commit(list, list.findIndex((e) => e.evenement === id), next);
@@ -189,7 +210,7 @@ export const mount: Mount = (root, initial, menu) => {
     say('Événement supprimé. « Annuler » le fait revenir.');
   };
   /** Amène la vue sur l'objet d'un événement. */
-  const show = (id: string) => { const e = elements[holderOf(id)]; if (e) centre(e.x + 1, e.y); };
+  const show = (id: string) => { const e = elements[holderOf(id)]; if (e) centre(e.x + 1, e.y); apercu?.montrer(`evenement:${id}`); };
   const sendPhotos = async (files: File[], progress: (t: string) => void) => {
     const done: string[] = [], failed: string[] = [];
     for (const [i, f] of files.entries()) {
@@ -214,6 +235,7 @@ export const mount: Mount = (root, initial, menu) => {
     if (!eventById.has(id)) return closeForm();
     const scroll = form?.scrollTop ?? 0, same = editing === id;
     editing = id;
+    place = null;
     form?.remove();
     form = eventForm({
       brut: () => events.find((e) => e.id === id)!,
@@ -231,9 +253,67 @@ export const mount: Mount = (root, initial, menu) => {
     panel.append(form);
     if (same) form.scrollTop = scroll;
     paintPanel();
+    apercu?.montrer(cible());
     if (focus) { const t = form.querySelector('input')!; t.focus(); t.select(); }
   };
-  const closeForm = () => { editing = null; paintPanel(); };
+  const closeForm = () => { editing = null; place = null; paintPanel(); apercu?.montrer(''); };
+
+  // ——— Titre, mois et chiffres ———
+  /** Remplace un texte de premier niveau ; vide, il est retiré du fichier. */
+  const patchTexts = (key: string, value: unknown, field = '') => {
+    const next = { ...textes, [key]: value };
+    if (value === '' || (Array.isArray(value) && !value.length) || (isObj(value) && !Object.keys(value).length)) delete next[key];
+    commit(elements, selected, events, field && `texte:${field}`, next);
+  };
+  const patchMonth = (i: number, key: 'titre' | 'resume', value: string) => {
+    const all = isObj(textes.mois) ? textes.mois : {}, n = String(i + 1), one: Obj = { ...(isObj(all[n]) ? all[n] : {}), [key]: value };
+    if (!value) delete one[key];
+    const next = { ...all, [n]: one };
+    if (!Object.keys(one).length) delete next[n];
+    patchTexts('mois', next, `mois${n}${key}`);
+  };
+  const figures = () => (Array.isArray(textes.chiffres) ? (textes.chiffres as Obj[]) : []);
+  const addFigure = () => {
+    patchTexts('chiffres', [...figures(), { valeur: '0', legende: 'nouveau chiffre' }]);
+    openPlace({ genre: 'chiffre', i: figures().length - 1 });
+  };
+  const moveFigure = (i: number, to: number) => {
+    const list = [...figures()];
+    list.splice(to, 0, ...list.splice(i, 1));
+    place = { genre: 'chiffre', i: to };
+    patchTexts('chiffres', list);
+    openPlace(place, false);
+  };
+  const openPlace = (p: Place, focus = true) => {
+    if (focus) flush();
+    if (p.genre === 'chiffre' && !retro.chiffres[p.i]) return closeForm();
+    editing = null;
+    place = p;
+    form?.remove();
+    const base = { dire: say, fermer: () => { flush(); closeForm(); } };
+    if (p.genre === 'titre') {
+      form = texteForm({ ...base, titre: 'Titre', champs: [
+        { nom: 'Titre', valeur: retro.titre, requis: 'La rétrospective doit garder un titre.', poser: (v) => patchTexts('titre', v, 'titre') },
+        { nom: 'Sous-titre', valeur: retro.sousTitre, poser: (v) => patchTexts('sousTitre', v, 'sousTitre') }] });
+    } else if (p.genre === 'mois') {
+      const m = retro.mois[p.i];
+      form = texteForm({ ...base, titre: m.nom, note: "Dans le jeu, ces textes s'affichent à l'arrivée dans le mois et sur son panneau. Dans la keynote, ils ouvrent le mois.", champs: [
+        { nom: 'Titre', valeur: m.titre, poser: (v) => patchMonth(p.i, 'titre', v) },
+        { nom: 'Résumé', valeur: m.resume, long: true, poser: (v) => patchMonth(p.i, 'resume', v) }] });
+    } else {
+      const { i } = p, c = retro.chiffres[i], set = (key: string, v: string) => patchTexts('chiffres', figures().map((x, j) => (j === i ? { ...x, [key]: v } : x)), `chiffre${i}${key}`);
+      form = texteForm({ ...base, titre: 'Chiffre', note: "Dans la keynote, une valeur de plus de 9 caractères prend un écran entier. Une légende qui commence par « devient une citation.", champs: [
+        { nom: 'Valeur', valeur: c.valeur, requis: 'Un chiffre doit garder une valeur.', poser: (v) => set('valeur', v) },
+        { nom: 'Légende', valeur: c.legende, long: true, requis: 'Un chiffre doit garder une légende.', poser: (v) => set('legende', v) }], actions: [
+        ...(i > 0 ? [{ nom: 'Monter', run: () => moveFigure(i, i - 1) }] : []),
+        ...(i < retro.chiffres.length - 1 ? [{ nom: 'Descendre', run: () => moveFigure(i, i + 1) }] : []),
+        { nom: 'Supprimer', run: () => { closeForm(); patchTexts('chiffres', figures().filter((_, j) => j !== i)); say('Chiffre supprimé. « Annuler » le fait revenir.'); } }] });
+    }
+    panel.append(form);
+    paintPanel();
+    apercu?.montrer(cible());
+    if (focus) { const t = form.querySelector('input')!; t.focus(); t.select(); }
+  };
 
   const remove = (index: number) => {
     if (index < 0 || isFixed(index)) return;
@@ -244,6 +324,40 @@ export const mount: Mount = (root, initial, menu) => {
   const canvas = el('canvas', { class: 'world', tabindex: '0', 'aria-label': 'Carte à modifier' }), ctx = canvas.getContext('2d')!;
   const hint = el('div', { class: 'label ed-tip' });
   const stage = el('div', { class: 'ed-stage' }, canvas, hint);
+
+  // ——— Aperçu de la keynote ———
+  // Dans une racine à part : les styles du jeu et ceux de la keynote ne se mélangent pas.
+  const host = el('div', { class: 'ed-keynote' }), ecran = el('div', { style: 'height:100%' });
+  host.attachShadow({ mode: 'open' }).append(el('style', { text: `* { box-sizing: border-box; } ${keynoteCss}` }), ecran);
+  let apercu: Keynote | null = null;
+  /** Ce qui est ouvert dans le panneau, sous le nom que lui donne la keynote. */
+  const cible = () => (editing ? `evenement:${editing}` : !place ? '' : place.genre === 'titre' ? 'titre' : `${place.genre}:${place.genre === 'mois' ? place.i + 1 : place.i}`);
+  const paintKeynote = () => {
+    if (vue !== 'keynote') return;
+    const y = apercu?.page.scrollTop ?? 0;
+    apercu?.fermer();
+    apercu = keynote(ecran, retro, { edition: true });
+    apercu.page.scrollTop = y;
+    apercu.montrer(cible());
+  };
+  const choose = (name: string) => {
+    const at = name.indexOf(':'), key = at < 0 ? name : name.slice(0, at), rest = name.slice(at + 1);
+    if (key === 'evenement') openForm(rest);
+    else if (key === 'mois') openPlace({ genre: 'mois', i: Number(rest) - 1 });
+    else if (key === 'chiffre') openPlace({ genre: 'chiffre', i: Number(rest) });
+    else openPlace({ genre: 'titre' });
+  };
+  // Appuyer ailleurs valide le champ en cours, donc redessine l'aperçu avant que le clic n'arrive :
+  // on retient ce qui était sous le pointeur au moment d'appuyer.
+  let pressed: { name: string; x: number; y: number } | null = null;
+  const inPage = (e: Event) => e.composedPath().some((n) => n instanceof HTMLElement && n.tagName === 'MAIN');
+  host.addEventListener('pointerdown', (e) => {
+    const hit = e.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && !!n.dataset.cible);
+    pressed = hit && e.button === 0 ? { name: hit.dataset.cible!, x: e.clientX, y: e.clientY } : null;
+  });
+  host.addEventListener('pointerup', (e) => { const p = pressed; pressed = null; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) setTimeout(() => choose(p.name)); });
+  host.addEventListener('pointercancel', () => { pressed = null; });
+  host.addEventListener('click', (e) => { if (inPage(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   const status = el('span', { class: 'ed-status', role: 'status' });
   const undoB = el('button', { class: 'key', type: 'button', text: 'Annuler', title: 'Ctrl+Z', onclick: () => undo() });
@@ -271,13 +385,13 @@ export const mount: Mount = (root, initial, menu) => {
   };
   /** Le contenu de retro.json. `carte` : avec la carte dedans, pour un fichier qui se suffit à lui-même. */
   const content = (doc: Doc, carte: boolean): Obj => {
-    const o: Obj = { ...raw, evenements: chrono(doc.events), carte: doc.elements };
+    const o: Obj = { ...withTexts(doc.textes), evenements: chrono(doc.events), carte: doc.elements };
     if (!carte) delete o.carte;
     return o;
   };
   /** Donne à la personne un fichier unique : événements, carte et photos. */
   const giveFile = async () => {
-    const { text, absentes } = await exportFile(content({ elements, events }, true), baseId), name = `${slug(retro.titre) || 'retrospective'}-${retro.annee}.json`;
+    const { text, absentes } = await exportFile(content({ elements, events, textes }, true), baseId), name = `${slug(retro.titre) || 'retrospective'}-${retro.annee}.json`;
     give(name, text);
     say(absentes.length ? `${name} téléchargé, mais sans ${absentes.length > 1 ? `${absentes.length} photos introuvables` : 'une photo introuvable'} : ${absentes.join(', ')}` : `${name} téléchargé. Garde-le : il contient tout, photos comprises.`);
   };
@@ -288,7 +402,7 @@ export const mount: Mount = (root, initial, menu) => {
     try {
       const got = await importFile(file);
       if (got === 'annule') return;
-      if (got === 'importee') { left = true; location.href = `?mode=editeur&retro=${PERSO}`; return; }
+      if (got === 'importee') { left = true; location.href = adresse(PERSO); return; }
       commit(got.carte.filter((e) => ASSET.has(e.type)).map((e) => (e.evenement && !eventById.has(e.evenement) ? without({ ...e, evenement: undefined }) : e)));
       say('Carte importée. « Annuler » revient à la précédente.');
     } catch (e) {
@@ -299,9 +413,10 @@ export const mount: Mount = (root, initial, menu) => {
   const download = el('button', { class: 'key', type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
   const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
-  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: () => void leaveTo('?mode=rpg') });
+  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: () => void leaveTo(`?mode=${vue}`) });
+  const vues = ([['rpg', 'Aventure'], ['keynote', 'Keynote']] as const).map(([id, text]) => el('button', { type: 'button', class: 'ed-tab', 'data-vue': id, text, onclick: () => showVue(id) }));
   const bar = el('header', { class: 'ed-bar' },
-    el('h1', { text: 'Éditeur de carte' }), status,
+    el('h1', { text: 'Éditeur' }), el('div', { class: 'ed-vues', role: 'group', 'aria-label': 'Ce que montre l\'éditeur' }, ...vues), status,
     undoB, redoB, autoB, clearB, importB, project ? download : null, saveB, playB, menu);
 
   let message = '', messageTimer = 0;
@@ -328,16 +443,16 @@ export const mount: Mount = (root, initial, menu) => {
   const keep = (): boolean => {
     if (docId !== PERSO && readPerso() && !confirm('Une autre rétrospective est déjà ouverte dans ce navigateur. La remplacer par celle-ci ?')) return false;
     try {
-      const text = writeRetro(content({ elements, events }, true));
+      const text = writeRetro(content({ elements, events, textes }, true));
       writePerso(text, baseId);
       source = text;
-      saved = { elements, events };
+      saved = { elements, events, textes };
       hasCarte = true;
       if (docId !== PERSO) {
         localStorage.removeItem(draftKey());
         localStorage.removeItem(`retro:${PERSO}`);
         docId = PERSO;
-        history.replaceState(null, '', `?mode=editeur&retro=${PERSO}`);
+        history.replaceState(null, '', adresse(PERSO));
       }
       settle();
       return true;
@@ -351,17 +466,17 @@ export const mount: Mount = (root, initial, menu) => {
     if (!project) { const ok = keep(); if (ok) await giveFile(); return ok; }
     if (saving) return false;
     saving = true;
-    const sent: Doc = { elements, events }, done: string[] = [];
+    const sent: Doc = { elements, events, textes }, done: string[] = [];
     try {
       const inside = 'carte' in raw;
-      if (sent.events !== saved.events || inside) {
+      if (sent.events !== saved.events || sent.textes !== saved.textes || inside) {
         // Modifié à la main entre-temps ? On n'écrase pas.
         const now = await fetch(`${retroFolder(initial.id)}retro.json`, { cache: 'no-store' }).then((r) => r.text()).catch(() => source);
         if (now !== source) throw new Error("retro.json a été modifié en dehors de l'éditeur. Recharge la page pour voir ses changements");
         const text = writeRetro(content(sent, false));
         await put('retro.json', text);
         source = text;
-        saved = { ...saved, events: sent.events };
+        saved = { ...saved, events: sent.events, textes: sent.textes };
         done.push('retro.json');
       }
       // Une carte écrite dans retro.json passe désormais dans son propre fichier.
@@ -415,7 +530,7 @@ export const mount: Mount = (root, initial, menu) => {
 
   // Panneau de droite : l'objet choisi, puis les événements.
   const inspector = el('section', { class: 'ed-inspector' }), agenda = el('section', { class: 'ed-agenda' });
-  const panel = el('aside', { class: 'ed-side ed-right', 'aria-label': "Objet choisi et événements" }, inspector, agenda);
+  const panel = el('aside', { class: 'ed-side ed-right', 'aria-label': 'Contenu' }, inspector, agenda);
 
   const warnings = (index: number): string[] => {
     const e = elements[index], ev = e?.evenement ? eventById.get(e.evenement) : undefined, warn: string[] = [];
@@ -424,11 +539,13 @@ export const mount: Mount = (root, initial, menu) => {
     return warn;
   };
   const paintPanel = () => {
-    if (!editing) { form?.remove(); form = null; }
+    if (!editing && !place) { form?.remove(); form = null; }
     panel.classList.toggle('editing', !!form);
     if (form && editing) form.querySelector('.ed-warns')!.replaceChildren(...warnings(holderOf(editing)).map((w) => el('p', { class: 'ed-warn', text: w })));
     const e = elements[selected], a = e && ASSET.get(e.type);
-    if (!e || !a) {
+    if (vue === 'keynote') {
+      inspector.replaceChildren(el('h2', { text: 'Keynote' }), el('p', { text: "Clique sur un écran ou une tuile pour le modifier. « Voir » ouvre la vraie page, avec ses animations." }));
+    } else if (!e || !a) {
       inspector.replaceChildren(el('h2', { text: 'Aucun objet choisi' }), el('p', { text: "Clique sur un objet de la carte pour le relier à un événement. Glisse-le pour le déplacer." }));
     } else {
       const zone = e.mois ? e.mois - 1 : zoneAt(e.x, e.y), ev = e.evenement ? eventById.get(e.evenement) : undefined, warn = warnings(selected);
@@ -447,10 +564,18 @@ export const mount: Mount = (root, initial, menu) => {
       ].filter((n) => n !== null));
     }
     const on = retro.evenements.filter((x) => holderOf(x.id) >= 0).length, scroll = agenda.scrollTop;
+    const big = new Set(vue === 'keynote' ? retro.mois.flatMap((m) => chapitre(m).forts.map((x) => x.id)) : []);
+    const pencil = (label: string, name: string) => el('button', { type: 'button', class: 'ed-pen', 'aria-label': `Modifier « ${label} »`, title: 'Modifier', onclick: () => choose(name) }, pen());
     agenda.replaceChildren(
+      el('div', { class: 'ed-ligne ed-titre' }, el('h2', { text: retro.titre }), pencil(retro.titre, 'titre')),
       el('div', { class: 'ed-form-head' }, el('h2', { text: 'Événements' }), el('button', { type: 'button', class: 'key', text: 'Ajouter', 'aria-label': 'Ajouter un événement', onclick: () => addEvent() })),
-      el('p', { text: !retro.evenements.length ? "Aucun pour l'instant." : on === retro.evenements.length ? 'Tous ont un objet sur la carte.' : `${on} sur ${retro.evenements.length} ont un objet. Les autres seront placés tout seuls dans le jeu.` }),
-      ...retro.mois.filter((m) => m.evenements.length).flatMap((m) => [el('h3', { text: m.nom }), el('ul', {}, ...m.evenements.map(entry))]));
+      el('p', { text: vue === 'keynote' ? `${big.size} en grand, les autres dans les grilles.` : !retro.evenements.length ? "Aucun pour l'instant." : on === retro.evenements.length ? 'Tous ont un objet sur la carte.' : `${on} sur ${retro.evenements.length} ont un objet. Les autres seront placés tout seuls dans le jeu.` }),
+      ...retro.mois.flatMap((m) => [
+        el('div', { class: 'ed-ligne' }, el('h3', { text: m.titre ? `${m.nom} : ${m.titre}` : m.nom }), pencil(m.nom, `mois:${m.index + 1}`)),
+        el('ul', {}, ...m.evenements.map((x) => entry(x, big.has(x.id))))]),
+      el('div', { class: 'ed-form-head ed-suite' }, el('h2', { text: 'Chiffres' }), el('button', { type: 'button', class: 'key', text: 'Ajouter', 'aria-label': 'Ajouter un chiffre', onclick: () => addFigure() })),
+      el('ul', {}, ...retro.chiffres.map((c, i) => el('li', {}, el('button', { type: 'button', class: 'ed-event ed-chiffre', onclick: () => choose(`chiffre:${i}`) },
+        el('span', { class: 'ed-text' }, el('strong', { text: c.valeur }), el('span', { text: c.legende })))))));
     agenda.scrollTop = scroll;
   };
   /** Le prochain numéro de variante dont le dessin est vraiment différent. */
@@ -465,14 +590,16 @@ export const mount: Mount = (root, initial, menu) => {
     ['.......##..', '......####.', '.....#.####', '....#...##.', '...#...#...', '..#...#....', '.#...#.....', '##..#......', '#.##.......', '###........'].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
     return c;
   };
-  const entry = (ev: Evenement) => {
+  const entry = (ev: Evenement, big: boolean) => {
     const at = holderOf(ev.id), type = at >= 0 ? elements[at].type : ev.decor;
     const b = el('button', { type: 'button', class: 'ed-event', 'aria-pressed': String(at >= 0 && at === selected) },
       el('span', { class: 'ed-pic' }, picture(type, at >= 0 ? elements[at].v : 0, ev.mois)),
       el('span', { class: 'ed-text' }, el('strong', { text: ev.titre }), el('span', { text: formatDate(ev) })),
-      at < 0 ? el('span', { class: 'ed-todo', text: 'À poser' }) : world.unreachable.includes(retro.evenements.indexOf(ev)) ? el('span', { class: 'ed-todo bad', text: 'Inaccessible' }) : null);
+      vue === 'keynote' ? (big ? el('span', { class: 'ed-todo', text: 'En grand' }) : null) : at < 0 ? el('span', { class: 'ed-todo', text: 'À poser' }) : world.unreachable.includes(retro.evenements.indexOf(ev)) ? el('span', { class: 'ed-todo bad', text: 'Inaccessible' }) : null);
+    // Dans la keynote, rien à poser : on ouvre l'événement.
+    if (vue === 'keynote') b.addEventListener('click', () => openForm(ev.id));
     // Sans objet : on en pose un neuf. Déjà posé : on déplace le sien.
-    carry(b, () => ({ how: 'new', type, v: at >= 0 ? elements[at].v : 0, evenement: ev.id }), () => {
+    else carry(b, () => ({ how: 'new', type, v: at >= 0 ? elements[at].v : 0, evenement: ev.id }), () => {
       if (at < 0) return false;
       selected = at;
       centre(elements[at].x + 1, elements[at].y);
@@ -482,8 +609,24 @@ export const mount: Mount = (root, initial, menu) => {
     return el('li', {}, b, el('button', { type: 'button', class: 'ed-pen', 'data-edit': ev.id, 'aria-label': `Modifier « ${ev.titre} »`, title: 'Modifier', onclick: () => { selected = at; show(ev.id); openForm(ev.id); } }, pen()));
   };
 
-  const view = el('div', { class: 'rpg editeur' }, bar, el('div', { class: 'ed-main' }, palette, stage, panel));
+  const view = el('div', { class: 'rpg editeur' }, bar, el('div', { class: 'ed-main' }, palette, stage, host, panel));
   root.append(view);
+  const showVue = (next: Vue) => {
+    flush();
+    arm(null);
+    vue = next;
+    const kn = vue === 'keynote';
+    view.classList.toggle('en-keynote', kn);
+    for (const v of vues) v.setAttribute('aria-pressed', String(v.dataset.vue === vue));
+    palette.hidden = stage.hidden = autoB.hidden = clearB.hidden = kn;
+    host.hidden = !kn;
+    playB.textContent = kn ? 'Voir' : 'Jouer';
+    if (!kn) { apercu?.fermer(); apercu = null; }
+    history.replaceState(null, '', adresse(docId));
+    paintPanel();
+    paintKeynote();
+    if (!kn && editing) show(editing);
+  };
 
   // ——— Vue ———
   let scale = 2, camX = 0, camY = 0;
@@ -495,6 +638,7 @@ export const mount: Mount = (root, initial, menu) => {
   const centre = (x: number, y: number) => { camX = x * TILE - vw() / 2; camY = y * TILE - vh() / 2; clampCam(); };
   let ready = false;
   const resize = () => {
+    if (stage.hidden) return;
     const dpr = devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(stage.clientWidth * dpr));
     canvas.height = Math.max(1, Math.round(stage.clientHeight * dpr));
@@ -665,6 +809,8 @@ export const mount: Mount = (root, initial, menu) => {
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
     if (e.key === 'Escape') { arm(null); carrying = null; if (grip) grip.load = null; selected = -1; closeForm(); return; }
     if (mod) return;
+    // La suite agit sur la carte.
+    if (vue === 'keynote') return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(selected); return; }
     const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
     if (!step || !(document.activeElement === canvas || document.activeElement === document.body)) return;
@@ -681,6 +827,7 @@ export const mount: Mount = (root, initial, menu) => {
   let raf = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
+    if (vue === 'keynote') return;
     const load = carrying ?? (armed && pointer.over ? armed : null), t = load && (pointer.over || load.how === 'move') ? aim(load) : null;
     const x0 = Math.round(camX * scale) / scale, y0 = Math.round(camY * scale) / scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -748,13 +895,15 @@ export const mount: Mount = (root, initial, menu) => {
   stage.append(jump);
 
   showGroup('Souvenirs');
-  resize();
   const found = restoreDraft();
   rebuild();
+  showVue(vue);
+  resize();
   if (found) say("Ton travail non enregistré a été repris. « Annuler » revient à la version enregistrée.");
   raf = requestAnimationFrame(frame);
   return () => {
     cancelAnimationFrame(raf);
+    apercu?.fermer();
     watcher.disconnect();
     removeEventListener('keydown', onKey);
     removeEventListener('beforeunload', onLeave);

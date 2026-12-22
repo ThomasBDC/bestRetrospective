@@ -51,15 +51,26 @@ Une erreur dans le fichier s'affiche à l'ouverture, avec la liste de tout ce qu
 
 La page d'accueil propose l'aventure ou la keynote. Une fois dans un mode, le bouton en haut à droite permet d'en changer ou de revenir à l'accueil. Pour envoyer quelqu'un droit dans un mode, ajouter `?mode=rpg` ou `?mode=keynote` à l'adresse. En quittant l'éditeur par ce bouton, le travail en cours est enregistré comme avec « Jouer ».
 
-## Construire la carte et modifier les événements
+## Modifier une rétrospective
 
-Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir, clique sur « Modifier » sur la page d'accueil (ou ouvre `?mode=editeur`). Cela marche sur le site comme en local.
+« Modifier », sur la page d'accueil (ou `?mode=editeur`), ouvre l'éditeur. Il marche sur le site comme en local. En haut, on choisit ce qu'il montre ; les deux vues modifient la même rétrospective :
+
+- **Aventure** : la carte du jeu, où l'on place les objets.
+- **Keynote** (ou `?mode=editeur&vue=keynote`) : la page de présentation, sans ses animations. Cliquer sur un écran ou une tuile ouvre son formulaire, et l'aperçu suit chaque changement. « Voir » ouvre la vraie page.
+
+La liste de droite est commune : le titre, les mois, les événements et les chiffres. Le crayon ouvre le formulaire.
+
+### La carte et les événements
+
+Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir :
 
 - **Poser** : glisser un objet de la palette sur la carte, ou cliquer dessus puis cliquer sur la carte autant de fois qu'on veut (Échap pour arrêter).
 - **Déplacer** : glisser l'objet, ou les flèches du clavier. Glisser le sol déplace la vue, la molette zoome.
 - **Relier à un événement** : cliquer sur l'objet et choisir l'événement, ou glisser l'événement depuis la liste de droite sur un objet. Lâché sur un sol libre, il y pose son propre objet.
 - **Modifier un événement** : le crayon à côté de son nom, dans la liste de droite. Titre, dates, lieu, texte, objet, photos et phrases des personnages. « Ajouter » en crée un nouveau, dans le mois affiché.
 - **Retirer** : Suppr. **Annuler / rétablir** : Ctrl+Z / Ctrl+Y. **Enregistrer** : Ctrl+S.
+
+### Enregistrer
 
 **Sur le site**, il n'y a ni compte ni serveur : chacun travaille sur son propre fichier.
 

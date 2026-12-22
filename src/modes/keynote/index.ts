@@ -1,15 +1,30 @@
 import '@fontsource-variable/inter/opsz.css';
 import './style.css';
 import { formatDate } from '../../retro/load';
-import type { Chiffre, Evenement } from '../../retro/types';
+import type { Chiffre, Evenement, Retro } from '../../retro/types';
 import type { Mount } from '../registry';
 import { el } from '../rpg/ui/dom';
 import { chapitre, eclat, genre, moisEntier, rangees, type Chapitre } from './plan';
 
 const COURTS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 
-export const mount: Mount = (root, retro, menu) => {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const mount: Mount = (root, retro, menu) => keynote(root, retro, { menu }).fermer;
+
+export interface Keynote {
+  page: HTMLElement;
+  /** Le mois affiché, de 0 à 11, ou -1. */
+  mois(): number;
+  /** Encadre ce qu'on modifie, et l'amène à l'écran s'il n'y est pas. */
+  montrer(cible: string): void;
+  fermer(): void;
+}
+
+/**
+ * Construit la page. `edition` : l'aperçu de l'éditeur, sans animation ni raccourcis clavier, où tout se lit d'un coup.
+ * Ce qui se modifie porte `data-cible` : « titre », « mois:3 », « evenement:<id> » ou « chiffre:0 ».
+ */
+export function keynote(root: HTMLElement, retro: Retro, { menu, edition = false }: { menu?: HTMLElement; edition?: boolean }): Keynote {
+  const calm = edition || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stop = new AbortController(), { signal } = stop;
   const nom = (id: string) => retro.personnages.find((p) => p.id === id)?.nom ?? '';
   const chapters = retro.mois.map(chapitre).filter((c) => c.mois.evenements.length || c.mois.titre || c.mois.resume);
@@ -44,7 +59,7 @@ export const mount: Mount = (root, retro, menu) => {
   };
 
   // ——— Sections ———
-  const fort = (e: Evenement, n: number) => el('section', { class: `kn-fort lum${n % 3}${e.photos.length ? ' photos' : ''}` },
+  const fort = (e: Evenement, n: number) => el('section', { class: `kn-fort lum${n % 3}${e.photos.length ? ' photos' : ''}`, 'data-cible': `evenement:${e.id}` },
     el('div', { class: 'kn-halo', 'aria-hidden': 'true' }),
     el('div', { class: 'kn-texte' },
       quand(e) ? el('p', { class: 'kn-quand', text: quand(e) }) : null,
@@ -52,7 +67,7 @@ export const mount: Mount = (root, retro, menu) => {
       e.texte ? el('p', { class: 'kn-corps', text: e.texte }) : null, ...paroles(e)),
     e.photos.length ? el('div', { class: `kn-photos${e.photos.length > 2 ? ' beaucoup' : ''}` }, ...e.photos.map((p) => photo(p, e.titre))) : null);
 
-  const tuile = (e: Evenement, vive: boolean, mois: string) => el('article', { class: `kn-tuile${vive ? ' vive' : ''}${e.photos.length ? ' image' : ''}`, style: `--poids:${poids(e.titre.length * 2 + e.texte.length, 130)}` },
+  const tuile = (e: Evenement, vive: boolean, mois: string) => el('article', { class: `kn-tuile${vive ? ' vive' : ''}${e.photos.length ? ' image' : ''}`, 'data-cible': `evenement:${e.id}`, style: `--poids:${poids(e.titre.length * 2 + e.texte.length, 130)}` },
     e.photos.length ? el('img', { src: e.photos[0].src, alt: e.photos[0].legende, decoding: 'async' }) : null,
     el('div', {}, quand(e) ? el('p', { class: 'kn-quand', text: quand(e) }) : null, el('h3', { text: e.titre }), e.texte ? el('p', { text: e.texte }) : null),
     e.photos.length || e.paroles.length ? el('button', { type: 'button', class: 'kn-rond', 'aria-label': `En voir plus : ${e.titre}`, text: '+', onclick: () => detail(e, mois) }) : null);
@@ -64,21 +79,21 @@ export const mount: Mount = (root, retro, menu) => {
   const mois = ({ mois: m, forts, reste }: Chapitre) => {
     const color = `m${m.index + 1}`, top = reste.length > 2 ? [...reste].sort((a, b) => eclat(b) - eclat(a))[0] : null;
     return el('div', { class: `kn-mois ${color}`, id: `mois-${m.index + 1}` },
-      temps({ class: 'kn-chapitre' },
+      temps({ class: 'kn-chapitre', 'data-cible': `mois:${m.index + 1}` },
         [el('h2', { class: 'kn-geant', text: m.nom })],
         [m.titre ? el('p', { class: `kn-titre ${taille(m.titre)}`, text: m.titre }) : el('p', { class: 'kn-titre xl', text: m.nom }), ...(m.resume ? [mots(m.resume, 0.55, 0.85)] : [])]),
       ...forts.map((e) => fort(e, shown++)),
       reste.length ? grille(`Et aussi, en ${m.nom.toLowerCase()}.`, rangees(reste).map((l) => l.map((e) => tuile(e, e === top, color)))) : null);
   };
 
-  const nombre = (c: Chiffre) => el('article', { class: 'kn-tuile chiffre', style: `--poids:${poids(c.legende.length, 90)}` },
+  const nombre = (c: Chiffre) => el('article', { class: 'kn-tuile chiffre', 'data-cible': `chiffre:${retro.chiffres.indexOf(c)}`, style: `--poids:${poids(c.legende.length, 90)}` },
     el('p', { class: 'kn-valeur', text: c.valeur }), el('p', { text: c.legende }));
   const nombres = retro.chiffres.filter((c) => genre(c) === 'nombre'), autres = retro.chiffres.filter((c) => genre(c) !== 'nombre');
   const bilan = retro.chiffres.length ? el('div', { class: 'kn-mois m12', id: 'bilan' },
     nombres.length ? grille("L'année en chiffres.", rangees(nombres).map((l) => l.map(nombre))) : null,
     ...autres.map((c, i) => {
       const quote = genre(c) === 'citation';
-      return el('section', { class: `kn-fort lum${i % 3}${quote ? ' citation' : ''}` }, el('div', { class: 'kn-halo', 'aria-hidden': 'true' }),
+      return el('section', { class: `kn-fort lum${i % 3}${quote ? ' citation' : ''}`, 'data-cible': `chiffre:${retro.chiffres.indexOf(c)}` }, el('div', { class: 'kn-halo', 'aria-hidden': 'true' }),
         el('div', { class: 'kn-texte' }, ...(quote
           ? [el('blockquote', {}, el('p', { class: c.legende.length > 180 ? 'long' : '', text: c.legende }), el('cite', { text: c.valeur }))]
           : [el('h3', { class: `kn-titre ${taille(c.valeur)}`, text: c.valeur }), el('p', { class: 'kn-corps', text: c.legende })])));
@@ -86,12 +101,12 @@ export const mount: Mount = (root, retro, menu) => {
 
   const n = retro.evenements.length, withEvents = retro.mois.filter((m) => m.evenements.length).length;
   const main = el('main', {},
-    temps({ class: 'kn-ouverture', id: 'debut' },
+    temps({ class: 'kn-ouverture', id: 'debut', 'data-cible': 'titre' },
       [el('p', { class: 'kn-annee', text: String(retro.annee), 'aria-hidden': 'true' }),
         el('h1', {}, el('span', { text: retro.titre }), el('span', { class: 'kn-cache', text: ` ${retro.annee}` })), retro.sousTitre ? el('p', { class: 'kn-corps', text: retro.sousTitre }) : null].filter((x) => x !== null),
       [el('p', { class: 'kn-titre l' }, `${withEvents} mois.`, el('br'), `${n} ${n > 1 ? 'événements' : 'événement'}.`)]),
     ...chapters.map(mois), bilan,
-    el('section', { class: 'kn-fort kn-fin m12' }, el('div', { class: 'kn-halo', 'aria-hidden': 'true' }),
+    el('section', { class: 'kn-fort kn-fin m12', 'data-cible': 'titre' }, el('div', { class: 'kn-halo', 'aria-hidden': 'true' }),
       el('div', { class: 'kn-texte' }, el('p', { class: 'kn-geant', text: String(retro.annee) }), el('p', { class: 'kn-corps', text: `C'était ${retro.titre}.` }),
         el('div', { class: 'kn-liens' }, el('button', { type: 'button', class: 'kn-pilule', text: 'Revoir', onclick: () => glide(0) }),
           el('a', { class: 'kn-lien', href: `?mode=rpg&retro=${retro.id}`, text: "Jouer l'aventure" })))));
@@ -101,8 +116,8 @@ export const mount: Mount = (root, retro, menu) => {
   const months = el('div', { class: 'kn-nav-mois' }, ...links);
   const nav = el('nav', { class: 'kn-nav', 'aria-label': 'Mois' },
     el('a', { class: 'kn-nav-titre', href: '#debut', text: retro.titre, onclick: (e) => { e.preventDefault(); glide(0); } }), months,
-    el('button', { type: 'button', class: 'kn-pilule', text: 'Présenter', title: 'Plein écran. Flèches ou télécommande pour avancer, Échap pour sortir.', onclick: () => void present() }), menu);
-  const page = el('div', { class: `kn${calm ? ' calme' : ''}`, tabindex: '-1' }, nav, main, sheet);
+    ...(edition ? [] : [el('button', { type: 'button', class: 'kn-pilule', text: 'Présenter', title: 'Plein écran. Flèches ou télécommande pour avancer, Échap pour sortir.', onclick: () => void present() })]), ...(menu ? [menu] : []));
+  const page = el('div', { class: `kn${calm ? ' calme' : ''}${edition ? ' edition' : ''}`, tabindex: '-1' }, nav, main, sheet);
   root.append(page);
 
   // ——— Mesures ———
@@ -192,7 +207,7 @@ export const mount: Mount = (root, retro, menu) => {
   const leave = () => { if (document.fullscreenElement) void document.exitFullscreen(); if (presenting) setPresenting(false); };
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && presenting) setPresenting(false); }, { signal });
   page.addEventListener('pointermove', wake, { passive: true });
-  window.addEventListener('keydown', (e) => {
+  if (!edition) window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey || sheet.open) return;
     const onControl = (e.target as HTMLElement).closest?.('a, button');
     let dir: 1 | -1 | 0 = 0;
@@ -213,13 +228,26 @@ export const mount: Mount = (root, retro, menu) => {
   watcher.observe(page);
   watcher.observe(main);
   measure();
-  page.focus({ preventScroll: true });
+  if (!edition) page.focus({ preventScroll: true });
 
-  return () => {
-    stop.abort();
-    watcher.disconnect();
-    halt();
-    clearTimeout(idle);
-    root.replaceChildren();
+  return {
+    page,
+    mois: () => (current.startsWith('mois-') ? Number(current.slice(5)) - 1 : -1),
+    montrer(cible) {
+      for (const e of main.querySelectorAll('.choisi')) e.classList.remove('choisi');
+      const found = [...main.querySelectorAll<HTMLElement>('[data-cible]')].filter((e) => e.dataset.cible === cible);
+      for (const e of found) e.classList.add('choisi');
+      const y = page.scrollTop, seen = (e: HTMLElement) => { const t = topOf(e); return t < y + vh * 0.7 && t + e.offsetHeight > y + vh * 0.3; };
+      if (!found.length || found.some(seen)) return;
+      const top = topOf(found[0].closest('section')!), own = topOf(found[0]);
+      page.scrollTop = own + found[0].offsetHeight > top + vh ? own - vh / 3 : top;
+    },
+    fermer() {
+      stop.abort();
+      watcher.disconnect();
+      halt();
+      clearTimeout(idle);
+      root.replaceChildren();
+    },
   };
-};
+}

@@ -10,6 +10,12 @@
 .ed-bar .key.next:hover { background: #e65a4b; }
 .ed-status { flex: 1; min-width: 12rem; color: #c3d0ea; }
 .ed-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 17.5rem minmax(0, 1fr) 20rem; }
+/* Vue keynote : pas de palette, l'aperçu prend la place. */
+.en-keynote .ed-main { grid-template-columns: minmax(0, 1fr) 20rem; }
+.ed-keynote { min-width: 0; min-height: 0; overflow: hidden; border-right: 3px solid var(--ink); background: #000; }
+.ed-vues { display: flex; gap: 3px; }
+.ed-bar .ed-tab { color: var(--ink); padding: .2rem .7rem .3rem; }
+.ed-bar .ed-tab[aria-pressed='true'] { background: #ffd24a; color: var(--ink) !important; }
 .ed-side { min-height: 0; display: flex; flex-direction: column; background: #fff; }
 .ed-stage { position: relative; min-width: 0; overflow: hidden; border-inline: 3px solid var(--ink); }
 .ed-stage .world:focus-visible { outline-offset: -3px; }
@@ -39,6 +45,14 @@
 .ed-agenda > p { color: #55648a; line-height: 1.1; margin-top: .2rem !important; }
 .ed-agenda ul { list-style: none; }
 .ed-agenda li { display: flex; align-items: stretch; gap: 2px; }
+.ed-ligne { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .9rem; }
+.ed-ligne h3 { margin: 0; min-width: 0; }
+.ed-titre { margin: 0 0 .9rem; }
+.ed-ligne .ed-pen { flex: none; min-height: 2.2rem; }
+.ed-suite { margin-top: 1.6rem; }
+.ed-chiffre { cursor: pointer !important; }
+.ed-chiffre .ed-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-note { color: #55648a; line-height: 1.1; }
 .ed-pen { border: 0; background: none; padding: 0 .5rem; display: grid; place-items: center; }
 .ed-pen:hover { background: #ffd24a; }
 .ed-pen canvas { width: 22px; image-rendering: pixelated; }
@@ -89,4 +103,6 @@
   .ed-stage { grid-area: 1 / 1 / 2 / 3; border: 0; border-bottom: 3px solid var(--ink); }
   .ed-right { overflow-y: auto; } .ed-agenda { overflow: visible; flex: none; }
   .ed-help { display: none; }
+  .en-keynote .ed-main { grid-template: minmax(0, 1fr) 15rem / 1fr; }
+  .ed-keynote { border: 0; border-bottom: 3px solid var(--ink); }
 }

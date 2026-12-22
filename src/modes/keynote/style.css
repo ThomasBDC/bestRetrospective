@@ -156,6 +156,14 @@
 .calme :is(.kn-a, .kn-b, .kn-halo, .kn-mots span) { opacity: 1; transform: none; }
 .calme :is(.kn-a, .kn-b) { grid-area: auto; position: relative; }
 
+/* Dans l'éditeur : ce qui se modifie s'encadre au survol. */
+.edition [data-cible] { cursor: pointer; }
+.edition section[data-cible] { position: relative; }
+.edition [data-cible]::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; }
+.edition section[data-cible]::after { inset: 3.75rem .5rem .5rem; border-radius: 1.25rem; }
+.edition [data-cible]:hover::after { box-shadow: inset 0 0 0 2px rgb(41 151 255 / .7); }
+.edition .choisi::after, .edition .choisi:hover::after { box-shadow: inset 0 0 0 4px #2997ff; }
+
 @container (max-width: 760px) {
   .kn-nav { gap: 1rem; }
   .kn-nav .kn-pilule, .kn .mm-nom { display: none; }
