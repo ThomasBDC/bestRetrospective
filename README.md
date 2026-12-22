@@ -69,6 +69,14 @@ Un événement sans objet sur la carte est placé tout seul, donc on peut en ajo
 
 Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins vers les événements se tracent tout seuls.
 
+## Mettre en ligne
+
+Le site est publié par GitHub Pages. Chaque envoi sur la branche `main` lance les tests, construit le site et le met en ligne (`.github/workflows/pages.yml`). Si un test échoue, la version en ligne ne change pas.
+
+À faire une seule fois : sur GitHub, **Settings > Pages > Build and deployment > Source**, choisir **GitHub Actions**.
+
+Tout ce qui se trouve dans `public/` est publié, y compris les photos qu'aucun événement n'utilise.
+
 ## Ajouter un mode d'affichage
 
 Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, retro)` et rend une fonction de nettoyage. Il suffit de l'inscrire dans `src/modes/registry.ts` ; on l'ouvre avec `?mode=<id>`. Les données (`src/retro/`) sont communes à tous les modes.
