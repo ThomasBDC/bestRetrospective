@@ -28,7 +28,7 @@ export function createInput(on: { action(): void; menu(): void; enabled(): boole
       return;
     }
     if (e.repeat) return;
-    const onButton = e.target instanceof HTMLButtonElement;
+    const onButton = e.target instanceof HTMLElement && !!e.target.closest('a, button');
     if ((e.key === 'Enter' || e.key === ' ' || e.code === 'KeyE') && !onButton) { e.preventDefault(); on.action(); }
     if (e.code === 'KeyC') on.menu();
   };

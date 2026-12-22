@@ -17,12 +17,19 @@
   box-shadow: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
 }
 
+/* Changer de mode : dans le bandeau, l'écran titre et l'éditeur. */
+.rpg .mm-liste { background: var(--paper); box-shadow: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink); }
+.rpg .mm-liste a { padding: .35rem .8rem .45rem; color: var(--ink); text-align: left; }
+.rpg .mm-liste a:hover { background: var(--mist); }
+.rpg .mm-liste a[aria-current] { background: var(--accent); color: #fff; }
+.title .mm { position: absolute; top: calc(1rem + env(safe-area-inset-top)); right: calc(1rem + env(safe-area-inset-right)); }
+
 /* Bandeau du haut */
 .hud { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
   padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) 0 calc(1rem + env(safe-area-inset-left)); pointer-events: none; opacity: 0; }
-.playing .hud { opacity: 1; }
+.playing .hud { opacity: 1; z-index: 1; }
 .busy .hud, .busy .pad, .busy .touch-a, .busy .label, .busy .banner { visibility: hidden; }
-.hud button { pointer-events: auto; }
+.hud button, .hud .mm { pointer-events: auto; }
 .status, .tools { display: flex; flex-wrap: wrap; gap: .75rem; }
 .tools { justify-content: flex-end; }
 .plate { padding: .3rem .8rem; background: var(--accent); color: #fff; font-size: 1.6rem; }
@@ -60,9 +67,6 @@
 .start:active { transform: translateY(3px); }
 .rpg .help { background: var(--ink); color: #fff; padding: .3rem .8rem .4rem; max-width: 40rem; font-size: 1.4rem; text-wrap: balance; }
 .rpg .help.touch { display: none; }
-
-.title-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: .9rem; margin-top: .3rem; }
-.title-tools a { color: var(--ink); text-decoration: none; }
 
 /* Dialogue et photos */
 .viewer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); background: rgb(31 42 68 / .72); z-index: 3; }
@@ -132,7 +136,7 @@
 @media (max-width: 760px) {
   .rpg { font-size: 1.4rem; }
   .status { flex-direction: column; gap: .55rem; align-items: flex-start; }
-  .tools { flex-direction: column; align-items: flex-end; }
+  .tools { flex-direction: column; align-items: flex-end; } .tools .mm { order: -1; z-index: 1; }
   .hero { padding: .5rem .45rem .3rem; } .hero canvas { width: 48px; height: 66px; } .heroes { gap: .6rem; }
   .notebook { padding: .75rem; }
   .sheet { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); padding: 1rem; height: 100%; }

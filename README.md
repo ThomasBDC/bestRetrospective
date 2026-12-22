@@ -47,9 +47,13 @@ npm run build    # fabriquer le site statique dans dist/
 
 Une erreur dans le fichier s'affiche à l'ouverture, avec la liste de tout ce qu'il faut corriger.
 
+## Choisir un mode
+
+La page d'accueil propose l'aventure ou la keynote. Une fois dans un mode, le bouton en haut à droite permet d'en changer ou de revenir à l'accueil. Pour envoyer quelqu'un droit dans un mode, ajouter `?mode=rpg` ou `?mode=keynote` à l'adresse. En quittant l'éditeur par ce bouton, le travail en cours est enregistré comme avec « Jouer ».
+
 ## Construire la carte et modifier les événements
 
-Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir, clique sur « Modifier » sur l'écran titre (ou ouvre `?mode=editeur`). Cela marche sur le site comme en local.
+Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir, clique sur « Modifier » sur la page d'accueil (ou ouvre `?mode=editeur`). Cela marche sur le site comme en local.
 
 - **Poser** : glisser un objet de la palette sur la carte, ou cliquer dessus puis cliquer sur la carte autant de fois qu'on veut (Échap pour arrêter).
 - **Déplacer** : glisser l'objet, ou les flèches du clavier. Glisser le sol déplace la vue, la molette zoome.
@@ -61,7 +65,7 @@ Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir
 
 1. « Importer » ouvre un fichier enregistré plus tôt. Sinon, on part de la rétrospective affichée.
 2. « Enregistrer » télécharge **un seul fichier** qui contient tout : événements, carte et photos. Il faut le garder.
-3. Pour la montrer, il suffit d'envoyer ce fichier : on l'importe depuis l'écran titre du site.
+3. Pour la montrer, il suffit d'envoyer ce fichier : on l'importe depuis la page d'accueil du site.
 
 La rétrospective importée reste aussi dans le navigateur (`?retro=importee`), et rien n'est envoyé sur Internet. Elle ne change pas ce que voient les autres visiteurs.
 
@@ -79,7 +83,7 @@ Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins
 
 ## La keynote
 
-« Voir la keynote », sur l'écran titre (ou `?mode=keynote`), montre la même rétrospective comme une page de présentation : un grand écran par mois, un ou deux temps forts, puis les autres événements dans une grille, et les `chiffres` à la fin.
+« Keynote », sur la page d'accueil (ou `?mode=keynote`), montre la même rétrospective comme une page de présentation : un grand écran par mois, un ou deux temps forts, puis les autres événements dans une grille, et les `chiffres` à la fin.
 
 - **Seul** : on fait défiler la page, ou on choisit un mois en haut.
 - **Devant du monde** : « Présenter » (ou F) passe en plein écran. Flèches, Espace, Entrée ou télécommande avancent d'un écran ; Échap sort.
@@ -97,7 +101,7 @@ Tout ce qui se trouve dans `public/` est publié, y compris les photos qu'aucun 
 
 ## Ajouter un mode d'affichage
 
-Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, retro)` et rend une fonction de nettoyage. Il suffit de l'inscrire dans `src/modes/registry.ts` ; on l'ouvre avec `?mode=<id>`. Les données (`src/retro/`) sont communes à tous les modes.
+Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, retro, menu)` et rend une fonction de nettoyage. `menu` est le bouton « changer de mode », à placer dans la barre du haut. Il faut ensuite inscrire le mode dans `src/modes/registry.ts` : il apparaît dans ce menu et s'ouvre avec `?mode=<id>`. La page d'accueil (`src/accueil/`) a une carte par mode, à ajouter à la main. Les données (`src/retro/`) sont communes à tous les modes.
 
 ## La keynote (`src/modes/keynote/`)
 

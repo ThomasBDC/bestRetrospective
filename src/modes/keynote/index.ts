@@ -8,7 +8,7 @@ import { chapitre, eclat, genre, moisEntier, rangees, type Chapitre } from './pl
 
 const COURTS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 
-export const mount: Mount = (root, retro) => {
+export const mount: Mount = (root, retro, menu) => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stop = new AbortController(), { signal } = stop;
   const nom = (id: string) => retro.personnages.find((p) => p.id === id)?.nom ?? '';
@@ -101,7 +101,7 @@ export const mount: Mount = (root, retro) => {
   const months = el('div', { class: 'kn-nav-mois' }, ...links);
   const nav = el('nav', { class: 'kn-nav', 'aria-label': 'Mois' },
     el('a', { class: 'kn-nav-titre', href: '#debut', text: retro.titre, onclick: (e) => { e.preventDefault(); glide(0); } }), months,
-    el('button', { type: 'button', class: 'kn-pilule', text: 'Présenter', title: 'Plein écran. Flèches ou télécommande pour avancer, Échap pour sortir.', onclick: () => void present() }));
+    el('button', { type: 'button', class: 'kn-pilule', text: 'Présenter', title: 'Plein écran. Flèches ou télécommande pour avancer, Échap pour sortir.', onclick: () => void present() }), menu);
   const page = el('div', { class: `kn${calm ? ' calme' : ''}`, tabindex: '-1' }, nav, main, sheet);
   root.append(page);
 

@@ -1,7 +1,6 @@
 import '@fontsource/jersey-15/400.css';
 import './style.css';
-import { formatDate, PERSO, RetroError } from '../../retro/load';
-import { importFile, pickFile, readPerso } from '../../retro/perso';
+import { formatDate } from '../../retro/load';
 import type { Evenement, Personnage } from '../../retro/types';
 import type { Mount } from '../registry';
 import { createAudio } from './audio';
@@ -20,7 +19,7 @@ import { buildWorld, findPath, H, landingTile, reachableTiles, TILE, W, zoneAt, 
 const STEP: Record<Dir, Tile> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 const PW = W * TILE, PH = H * TILE;
 
-export const mount: Mount = (root, retro) => {
+export const mount: Mount = (root, retro, menu) => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const world = buildWorld(retro);
   const { spriteFor } = createSprites();
@@ -66,9 +65,9 @@ export const mount: Mount = (root, retro) => {
   paintMute();
   const input = createInput({ action: () => interact(), menu: () => notebook(), enabled: () => started && !modal && !held });
   const action = el('button', { class: 'touch-a', type: 'button', 'aria-label': 'Examiner', text: 'A', onclick: () => interact() });
+  const tools = el('div', { class: 'tools' }, mute, el('button', { class: 'key', type: 'button', text: 'Carnet', 'aria-keyshortcuts': 'C', onclick: () => notebook() }));
   const hud = el('div', { class: 'hud' },
-    el('div', { class: 'status' }, plate, tally),
-    el('div', { class: 'tools' }, mute, el('button', { class: 'key', type: 'button', text: 'Carnet', 'aria-keyshortcuts': 'C', onclick: () => notebook() })));
+    el('div', { class: 'status' }, plate, tally), tools);
   const game = el('div', { class: 'rpg' }, canvas, label, hud, banner, input.pad, action);
   root.append(game);
 
@@ -325,26 +324,13 @@ export const mount: Mount = (root, retro) => {
     return el('button', { type: 'button', class: 'hero', 'aria-pressed': String(i === hero), onclick: () => { hero = i; portraits.forEach((p, j) => p.setAttribute('aria-pressed', String(j === i))); audio.play('blip'); } }, c, el('span', { text: h.nom }));
   });
   const begin = () => {
+    // Le bouton « changer de mode » passe de l'écran titre au bandeau du jeu.
+    tools.append(menu);
     title.remove();
     transition(() => { started = true; zone = -1; game.classList.add('playing'); });
     if (calm) started = true;
   };
   const start = el('button', { type: 'button', class: 'start', text: canResume ? 'Reprendre' : 'Commencer', onclick: begin });
-  const problem = el('p', { class: 'help', role: 'alert', hidden: true });
-  const importRetro = async () => {
-    const file = await pickFile();
-    if (!file) return;
-    problem.hidden = true;
-    try {
-      const got = await importFile(file);
-      if (got === 'importee') location.href = `?retro=${PERSO}`;
-      else if (got !== 'annule') throw new RetroError("Ce fichier ne contient qu'une carte. Ouvre « Modifier » pour l'importer.");
-    } catch (e) {
-      problem.textContent = e instanceof RetroError ? [e.message, ...e.details.slice(0, 3)].join(' ') : `Le fichier n'a pas pu être importé : ${(e as Error).message}.`;
-      problem.hidden = false;
-    }
-  };
-  const mine = retro.id === PERSO;
   const title = el('div', { class: 'title' },
     el('h1', {}, el('span', { text: retro.titre }), ' ', el('em', { text: String(retro.annee) })),
     retro.sousTitre ? el('p', { class: 'subtitle', text: retro.sousTitre }) : null,
@@ -352,12 +338,7 @@ export const mount: Mount = (root, retro) => {
     start,
     el('p', { class: 'help keyboard' , text: 'Flèches ou ZQSD pour marcher, Maj pour courir, Entrée pour regarder, C pour le carnet, molette pour zoomer.' }),
     el('p', { class: 'help touch', text: "Touche l'endroit où aller, ou utilise la croix. A pour regarder, pince pour zoomer." }),
-    el('div', { class: 'title-tools' },
-      el('a', { class: 'key', href: `?mode=keynote&retro=${retro.id}`, text: 'Voir la keynote' }),
-      el('a', { class: 'key', href: `?mode=editeur&retro=${retro.id}`, text: 'Modifier' }),
-      el('button', { type: 'button', class: 'key', text: 'Importer un fichier', onclick: () => void importRetro() }),
-      mine ? el('a', { class: 'key', href: './', text: 'Voir celle du site' }) : readPerso() ? el('a', { class: 'key', href: `?retro=${PERSO}`, text: 'Ouvrir la mienne' }) : null),
-    problem);
+    menu);
   game.append(title);
   start.focus({ preventScroll: true });
 

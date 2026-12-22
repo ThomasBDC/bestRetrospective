@@ -22,7 +22,7 @@ type Load =
   | { how: 'new'; type: string; v: number; evenement?: string }
   | { how: 'move'; index: number; fromX: number; fromY: number };
 
-export const mount: Mount = (root, initial) => {
+export const mount: Mount = (root, initial, menu) => {
   const { mat: terrain } = buildTerrain();
   const { spriteFor } = createSprites();
   const looks = new Map(initial.personnages.map((p) => [p, buildCharacter(p)]));
@@ -250,7 +250,20 @@ export const mount: Mount = (root, initial) => {
   const redoB = el('button', { class: 'key', type: 'button', text: 'Rétablir', title: 'Ctrl+Y', onclick: () => redo() });
   const autoB = el('button', { class: 'key', type: 'button', text: "Carte d'origine", title: 'Remet tout comme le jeu le place tout seul', onclick: () => commit(toCarte(buildWorld({ ...retro, carte: null }), retro)) });
   const clearB = el('button', { class: 'key', type: 'button', text: 'Tout vider', title: "Ne garde que les panneaux et l'horloge", onclick: () => commit(elements.filter((e) => ASSET.get(e.type)?.fixe)) });
-  const playHref = () => { const u = new URL(location.href); u.searchParams.set('mode', 'rpg'); u.searchParams.set('retro', docId); return u.href; };
+  /** Quitte l'éditeur pour un autre mode, ou l'accueil. Le travail en cours est enregistré avant, sinon on reste. */
+  const leaveTo = async (href: string) => {
+    flush();
+    if (dirty() && !(project ? await save() : keep())) return;
+    const u = new URL(href, location.href);
+    u.searchParams.set('retro', docId);
+    location.href = u.href;
+  };
+  menu.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest('a');
+    if (!a) return;
+    e.preventDefault();
+    void leaveTo(a.href);
+  });
   const give = (name: string, body: string) => {
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     el('a', { href: url, download: name }).click();
@@ -286,10 +299,10 @@ export const mount: Mount = (root, initial) => {
   const download = el('button', { class: 'key', type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
   const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
-  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: async () => { flush(); if (!dirty() || (project ? await save() : keep())) location.href = playHref(); } });
+  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: () => void leaveTo('?mode=rpg') });
   const bar = el('header', { class: 'ed-bar' },
     el('h1', { text: 'Éditeur de carte' }), status,
-    undoB, redoB, autoB, clearB, importB, project ? download : null, saveB, playB);
+    undoB, redoB, autoB, clearB, importB, project ? download : null, saveB, playB, menu);
 
   let message = '', messageTimer = 0;
   const say = (text: string) => { message = text; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message = ''; paintBar(); }, 6000); paintBar(); };

@@ -25,6 +25,13 @@
 .kn-nav-mois { display: flex; gap: clamp(.8rem, 1.6cqw, 1.5rem); overflow-x: auto; scrollbar-width: none; position: relative; min-width: 0; }
 .kn-pilule { background: #0071e3; color: #fff; border: 0; border-radius: 99px; padding: .4rem .95rem; white-space: nowrap; }
 .kn-pilule:hover { background: #0077ed; }
+.kn .mm-bouton { background: rgb(255 255 255 / .12); color: #f5f5f7; border: 0; border-radius: 99px; padding: .4rem .9rem; }
+.kn .mm-bouton:hover { background: rgb(255 255 255 / .2); }
+.kn .mm-bouton svg { width: .7rem; }
+.kn .mm-liste { padding: .4rem; border-radius: 1rem; background: #2a2a2d; box-shadow: 0 12px 40px rgb(0 0 0 / .6); font-size: .9375rem; }
+.kn .mm-liste a { padding: .6rem .9rem; border-radius: .65rem; color: #f5f5f7; }
+.kn .mm-liste a:hover { background: rgb(255 255 255 / .1); }
+.kn .mm-liste a[aria-current] { color: #6cb8ff; }
 .presente .kn-nav { transform: translateY(-100%); opacity: 0; visibility: hidden; }
 .presente { scrollbar-width: none; }
 .immobile { cursor: none; }
@@ -151,7 +158,8 @@
 
 @container (max-width: 760px) {
   .kn-nav { gap: 1rem; }
-  .kn-nav .kn-pilule { display: none; }
+  .kn-nav .kn-pilule, .kn .mm-nom { display: none; }
+  .kn .mm-bouton { padding: .8rem; }
   .kn-nav-mois { gap: 1.1rem; mask: linear-gradient(90deg, transparent, #000 1.2rem calc(100% - 1.2rem), transparent); padding: 0 1.2rem; }
   .kn-rangee { flex-direction: column; flex: none; }
   .kn-tuile { flex: none; min-height: 8.5rem; }

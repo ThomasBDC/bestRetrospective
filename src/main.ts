@@ -1,5 +1,6 @@
 import './base.css';
-import { DEFAULT_MODE, DEFAULT_RETRO } from './config';
+import { DEFAULT_RETRO } from './config';
+import { modeMenu } from './modes/menu';
 import { MODES } from './modes/registry';
 import { loadRetro, PERSO, RetroError } from './retro/load';
 import { loadPerso, openPhotos } from './retro/perso';
@@ -11,12 +12,18 @@ async function start() {
   const id = params.get('retro') ?? DEFAULT_RETRO;
   await openPhotos();
   const retro = id === PERSO ? loadPerso() : await loadRetro(id);
-  const wanted = params.get('mode') ?? DEFAULT_MODE;
-  const mode = MODES.find((m) => m.id === wanted) ?? MODES[0];
+  // Sans mode dans l'adresse : la page d'accueil, où on le choisit.
+  const mode = MODES.find((m) => m.id === params.get('mode'));
   document.title = `${retro.titre} ${retro.annee}`;
+  if (!mode) {
+    const { mount } = await import('./accueil');
+    app.replaceChildren();
+    mount(app, retro);
+    return;
+  }
   const { mount } = await mode.load();
   app.replaceChildren();
-  mount(app, retro);
+  mount(app, retro, modeMenu(mode.id, retro.id));
 }
 
 start().catch((err: unknown) => {
