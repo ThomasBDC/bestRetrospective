@@ -10,9 +10,9 @@ export class RetroError extends Error {
   }
 }
 
-/** Nom réservé : la rétrospective importée dans ce navigateur (voir perso.ts). */
+/** Nom réservé : celui de l'ancienne rétrospective gardée dans le navigateur (voir enligne/ancienne.ts). */
 export const PERSO = 'importee';
-/** Photos gardées dans le navigateur, par chemin : elles passent avant celles du site. */
+/** L'adresse des photos d'un projet en ligne, par chemin : elles passent avant celles du site. */
 export const localPhotos = new Map<string, string>();
 export const retroFolder = (id: string) => `${import.meta.env.BASE_URL}retros/${id}/`;
 

@@ -1,13 +1,12 @@
 import '@fontsource/jersey-15/400.css';
 import '../rpg/style.css';
 import './style.css';
-import { eventIds, formatDate, innerCarte, isObj, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
+import { eventIds, formatDate, innerCarte, isObj, parseCarte, parseRetro, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
 import { DECORS, type ElementCarte, type Evenement, type Personnage, type Retro } from '../../retro/types';
-import { DEFAULT_RETRO } from '../../config';
-import { EN_LIGNE, estProjet, PAGE_PROJETS } from '../../enligne/adresse';
+import { EN_LIGNE, estProjet } from '../../enligne/adresse';
 import { fusionner } from '../../enligne/fusion';
 import type { Version } from '../../enligne/projets';
-import { exportFile, importFile, keepPhoto, pickFile, readPerso, writePerso } from '../../retro/perso';
+import { exportFile, lireFichier, mapPhotos, pickFile } from '../../retro/fichier';
 import { keynote, type Keynote } from '../keynote';
 import keynoteCss from '../keynote/style.css?inline';
 import { chapitre } from '../keynote/plan';
@@ -55,14 +54,12 @@ export const mount: Mount = (root, initial, menu) => {
   // `textes` : tout le reste de retro.json (titre, mois, chiffres, personnages, année…), tel qu'il est écrit.
   interface Doc { elements: ElementCarte[]; events: Obj[]; textes: Obj }
   const raw = JSON.parse(initial.source) as Obj, rawEvents = (raw.evenements ?? []) as Obj[], ids = eventIds(rawEvents);
-  // En local, on écrit dans les fichiers du projet. Sur le site, tout reste dans le navigateur et repart en fichier.
-  // Un projet en ligne s'enregistre sur le serveur, à plusieurs.
-  const enLigne = EN_LIGNE && estProjet(initial.id), project = import.meta.env.DEV && initial.id !== PERSO && !enLigne;
+  // Un projet en ligne s'enregistre sur le serveur, à plusieurs. Le reste ne se modifie qu'avec `npm run dev`, qui
+  // écrit dans les fichiers de public/retros/ (voir `modifiable`).
+  const enLigne = EN_LIGNE && estProjet(initial.id);
   const distant = enLigne ? import('../../enligne/projets') : null;
   let version = 0;
   void distant?.then((d) => { version ||= d.versionOuverte; });
-  let docId = initial.id;
-  const baseId = initial.id === PERSO ? readPerso()?.base ?? DEFAULT_RETRO : initial.id;
   const chrono = (list: Obj[]) => [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const lesTextes = ({ evenements: _, carte: __, ...reste }: Obj): Obj => reste;
   let textes = lesTextes(raw);
@@ -70,7 +67,7 @@ export const mount: Mount = (root, initial, menu) => {
   const withTexts = (t: Obj): Obj => { const o = { ...raw, ...t }; for (const k in lesTextes(o)) if (!(k in t)) delete o[k]; return o; };
   /** Les données du jeu pour une liste d'événements. */
   const read = (list: Obj[], t = textes): Retro => {
-    const r = parseRetro(initial.id, { ...withTexts(t), evenements: list }, retroFolder(baseId));
+    const r = parseRetro(initial.id, { ...withTexts(t), evenements: list }, retroFolder(initial.id));
     return { ...r, carte: initial.carte, personnages: r.personnages.map(reconnaitre) };
   };
   // Un id écrit noir sur blanc : changer la date ou le titre ne défait plus le lien avec la carte.
@@ -127,7 +124,7 @@ export const mount: Mount = (root, initial, menu) => {
   const undo = () => travel(past, future), redo = () => travel(future, past);
 
   // Brouillon : le travail non enregistré survit à un rechargement ou à une fermeture.
-  const draftKey = () => `brouillon:${docId}`, basis = `${initial.source}\n${JSON.stringify(initial.carte)}`;
+  const draftKey = () => `brouillon:${initial.id}`, basis = `${initial.source}\n${JSON.stringify(initial.carte)}`;
   let draftKept = true;
   const keepDraft = () => {
     try {
@@ -242,9 +239,8 @@ export const mount: Mount = (root, initial, menu) => {
       progress(files.length > 1 ? `Envoi ${i + 1} sur ${files.length}…` : 'Envoi…');
       try {
         const name = slug(f.name.replace(/\.[^.]*$/, '')) || 'photo';
-        // Dans un fichier à échanger, chaque photo pèse : on les réduit davantage.
-        done.push(project ? await put(`photos/${name}.jpg`, await shrink(f), 'image/jpeg')
-          : distant ? await (await distant).ajouterPhoto(docId, name, await shrink(f, 1400)) : await keepPhoto(name, await shrink(f, 1400)));
+        // En ligne, chaque photo pèse : on les réduit davantage.
+        done.push(distant ? await (await distant).ajouterPhoto(initial.id, name, await shrink(f, 1400)) : await put(`photos/${name}.jpg`, await shrink(f), 'image/jpeg'));
       } catch (e) {
         console.warn(f.name, e);
         failed.push(e instanceof DOMException ? `${f.name} (format non reconnu)` : `${f.name} (${(e as Error).message})`);
@@ -393,9 +389,9 @@ export const mount: Mount = (root, initial, menu) => {
   /** Quitte l'éditeur pour un autre mode, ou l'accueil. Le travail en cours est enregistré avant, sinon on reste. */
   const leaveTo = async (href: string) => {
     flush();
-    if (dirty() && !(project || enLigne ? await save() : keep())) return;
+    if (dirty() && !(await save())) return;
     const u = new URL(href, location.href);
-    if (!u.searchParams.has('page')) u.searchParams.set('retro', docId);
+    if (!u.searchParams.has('page')) u.searchParams.set('retro', initial.id);
     location.href = u.href;
   };
   menu.addEventListener('click', (e) => {
@@ -417,18 +413,19 @@ export const mount: Mount = (root, initial, menu) => {
   };
   /** Donne à la personne un fichier unique : événements, carte et photos. */
   const giveFile = async () => {
-    const { text, absentes } = await exportFile(content({ elements, events, textes }, true), baseId), name = `${slug(retro.titre) || 'retrospective'}-${retro.annee}.json`;
+    const { text, absentes } = await exportFile(content({ elements, events, textes }, true), initial.id), name = `${slug(retro.titre) || 'retrospective'}-${retro.annee}.json`;
     give(name, text);
     say(absentes.length ? `${name} téléchargé, mais sans ${absentes.length > 1 ? `${absentes.length} photos introuvables` : 'une photo introuvable'} : ${absentes.join(', ')}` : `${name} téléchargé. Garde-le : il contient tout, photos comprises.`);
   };
-  /** Remplace le contenu d'un projet en ligne. Comme toute modification : on peut annuler, et rien ne part avant « Enregistrer ». */
-  const importOnline = async (file: File): Promise<boolean> => {
-    let brut: unknown;
-    try { brut = JSON.parse(await file.text()); } catch { brut = null; }
-    if (!isObj(brut)) throw new RetroError(`« ${file.name} » n'est pas un fichier de rétrospective.`);
-    if (parseCarte(brut)) return false;
+  /** Range les photos d'un fichier importé avec celles de la rétrospective. */
+  const rangerPhotos = async (brut: Obj): Promise<{ raw: Obj; absentes: string[] }> => {
+    if (distant) return (await distant).importerPhotos(initial.id, brut, (n) => say(`Envoi des photos… ${n}`));
+    return { raw: await mapPhotos(brut, async (src) => (src.startsWith('data:image/') ? put('photos/importee.jpg', await shrink(await (await fetch(src)).blob()), 'image/jpeg') : src)), absentes: [] };
+  };
+  /** Remplace tout le contenu. Comme toute modification : on peut annuler, et rien n'est écrit avant « Enregistrer ». */
+  const importAll = async (brut: Obj) => {
     parseRetro(initial.id, brut);
-    const { raw: pret, absentes } = await (await distant!).importerPhotos(docId, brut, (n) => say(`Envoi des photos… ${n}`));
+    const { raw: pret, absentes } = await rangerPhotos(brut);
     flush();
     const list = (pret.evenements ?? []) as Obj[], listIds = eventIds(list), nextEvents = list.map((e, i) => ({ id: listIds[i], ...e })), t = lesTextes(pret);
     const r = { ...read(nextEvents, t), carte: innerCarte(pret) };
@@ -436,33 +433,28 @@ export const mount: Mount = (root, initial, menu) => {
     place = null;
     commit(toCarte(buildWorld(r), r), -1, nextEvents, '', t);
     say(absentes.length ? `Fichier importé, sans ${absentes.length > 1 ? `${absentes.length} photos introuvables` : 'une photo introuvable'}. Reste à enregistrer.` : 'Fichier importé. Reste à enregistrer.');
-    return true;
   };
   const importHere = async () => {
     flush();
     const file = await pickFile();
     if (!file) return;
     try {
-      if (enLigne && (await importOnline(file))) return;
-      const got = await importFile(file);
-      if (got === 'annule') return;
-      if (got === 'importee') { left = true; location.href = adresse(PERSO); return; }
-      commit(got.carte.filter((e) => ASSET.has(e.type)).map((e) => (e.evenement && !eventById.has(e.evenement) ? without({ ...e, evenement: undefined }) : e)));
+      const brut = await lireFichier(file), carte = parseCarte(brut);
+      if (!carte) return await importAll(brut);
+      commit(carte.filter((e) => ASSET.has(e.type)).map((e) => (e.evenement && !eventById.has(e.evenement) ? without({ ...e, evenement: undefined }) : e)));
       say('Carte importée. « Annuler » revient à la précédente.');
     } catch (e) {
       say(e instanceof RetroError ? [e.message, ...e.details.slice(0, 3)].join(' ') : `Pas importé : ${(e as Error).message}.`);
     }
   };
-  let left = false;
   const download = el('button', { type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
-  const importB = el('button', { type: 'button', text: 'Importer un fichier', title: enLigne ? 'Remplacer le contenu de ce projet par un fichier, ou seulement sa carte' : 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
+  const importB = el('button', { type: 'button', text: 'Importer un fichier', title: 'Remplacer tout le contenu par un fichier, ou seulement la carte', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
   const playB = icone('jouer', 'Jouer', () => void leaveTo(`?mode=${vue}`));
-  const onlineB = el('button', { type: 'button', text: 'Mettre en ligne', title: 'Pour y travailler à plusieurs, avec un compte', onclick: () => { flush(); if (keep()) location.href = PAGE_PROJETS; } });
   const vues = ([['rpg', 'Aventure'], ['keynote', 'Keynote']] as const).map(([id, text]) => el('button', { type: 'button', class: 'ed-tab', 'data-vue': id, text, onclick: () => showVue(id) }));
   const bar = el('header', { class: 'ed-bar' },
     el('h1', { class: 'sr', text: 'Éditeur' }), el('div', { class: 'ed-vues', role: 'group', 'aria-label': 'Ce que montre l\'éditeur' }, ...vues), status,
-    undoB, redoB, playB, menuPlus([EN_LIGNE && !project && !enLigne ? onlineB : null, importB, project || enLigne ? download : null, autoB, clearB]), saveB, menu);
+    undoB, redoB, playB, menuPlus([importB, download, autoB, clearB]), saveB, menu);
 
   let message = '', messageTimer = 0;
   const say = (text: string) => { message = text; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message = ''; paintBar(); }, 6000); paintBar(); };
@@ -470,7 +462,7 @@ export const mount: Mount = (root, initial, menu) => {
     menu.querySelector('.mm-projet')!.textContent = retro.titre;
     undoB.disabled = !past.length;
     redoB.disabled = !future.length;
-    status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : enLigne ? 'Enregistré en ligne' : docId === PERSO ? 'Gardé dans ce navigateur' : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
+    status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : enLigne ? 'Enregistré en ligne' : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
   };
   /** Envoie un fichier au serveur local et rend le chemin où il l'a rangé. */
   const put = async (file: string, body: string | Blob, type = 'application/json'): Promise<string> => {
@@ -485,32 +477,10 @@ export const mount: Mount = (root, initial, menu) => {
     keepDraft();
     paintBar();
   };
-  /** Garde le travail dans ce navigateur. Partie de celle du site, elle devient la rétrospective de la personne. */
-  const keep = (): boolean => {
-    if (docId !== PERSO && readPerso() && !confirm('Une autre rétrospective est déjà ouverte dans ce navigateur. La remplacer par celle-ci ?')) return false;
-    try {
-      const text = writeRetro(content({ elements, events, textes }, true));
-      writePerso(text, baseId);
-      source = text;
-      saved = { elements, events, textes };
-      hasCarte = true;
-      if (docId !== PERSO) {
-        localStorage.removeItem(draftKey());
-        localStorage.removeItem(`retro:${PERSO}`);
-        docId = PERSO;
-        history.replaceState(null, '', adresse(PERSO));
-      }
-      settle();
-      return true;
-    } catch (e) {
-      say(`Pas enregistré : ${(e as Error).message}.`);
-      return false;
-    }
-  };
   /** Assemble le travail en cours et la version enregistrée par quelqu'un d'autre. Faux si la personne renonce. */
   const assemble = async (v: Version): Promise<boolean> => {
     const brut = JSON.parse(v.source) as Obj, list = (brut.evenements ?? []) as Obj[], listIds = eventIds(list);
-    await (await distant!).ouvrirPhotos(docId, brut);
+    await (await distant!).ouvrirPhotos(initial.id, brut);
     flush();
     const autre: Doc = { events: list.map((e, i) => ({ id: listIds[i], ...e })), textes: lesTextes(brut), elements: innerCarte(brut)?.filter((e) => ASSET.has(e.type)) ?? saved.elements };
     let next = autre;
@@ -540,10 +510,10 @@ export const mount: Mount = (root, initial, menu) => {
       const d = await distant!;
       for (;;) {
         if (dirty()) {
-          const sent: Doc = { elements, events, textes }, text = writeRetro(content(sent, true)), v = await d.enregistrer(docId, text, version);
+          const sent: Doc = { elements, events, textes }, text = writeRetro(content(sent, true)), v = await d.enregistrer(initial.id, text, version);
           if (v) { version = v; source = text; saved = sent; hasCarte = sentAny = true; break; }
         }
-        const autre = await d.lire(docId);
+        const autre = await d.lire(initial.id);
         if (!autre) throw new Error("ce projet n'existe plus, ou ton compte n'y a plus accès");
         if (autre.version === version) { if (dirty()) throw new Error('le serveur a refusé'); break; }
         if (!(await assemble(autre))) { say("Pas enregistré : quelqu'un a changé la même chose. Enregistre de nouveau pour choisir."); return false; }
@@ -562,7 +532,6 @@ export const mount: Mount = (root, initial, menu) => {
   const save = async (): Promise<boolean> => {
     flush();
     if (enLigne) return saveOnline();
-    if (!project) { const ok = keep(); if (ok) await giveFile(); return ok; }
     if (saving) return false;
     saving = true;
     const sent: Doc = { elements, events, textes }, done: string[] = [];
@@ -721,7 +690,7 @@ export const mount: Mount = (root, initial, menu) => {
     host.hidden = !kn;
     playB.setAttribute('aria-label', kn ? 'Voir la keynote' : 'Jouer');
     if (!kn) { apercu?.fermer(); apercu = null; }
-    history.replaceState(null, '', adresse(docId));
+    history.replaceState(null, '', adresse(initial.id));
     paintPanel();
     paintKeynote();
     if (!kn && editing) show(editing);
@@ -920,7 +889,7 @@ export const mount: Mount = (root, initial, menu) => {
     if (!s) { camX += step[0] * 48; camY += step[1] * 48; clampCam(); }
     else if (canPlace(ASSET.get(s.type)!, s.x + step[0], s.y + step[1], selected)) edit(selected, { x: s.x + step[0], y: s.y + step[1] });
   };
-  const onLeave = (e: BeforeUnloadEvent) => { if (left) return; flush(); if (dirty() && !draftKept) e.preventDefault(); };
+  const onLeave = (e: BeforeUnloadEvent) => { flush(); if (dirty() && !draftKept) e.preventDefault(); };
   addEventListener('keydown', onKey);
   addEventListener('beforeunload', onLeave);
 

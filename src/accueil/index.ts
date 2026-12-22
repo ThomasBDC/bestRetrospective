@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter/opsz.css';
 import '@fontsource/jersey-15/400.css';
 import './style.css';
-import { EN_LIGNE, estPartage, PAGE_PROJETS } from '../enligne/adresse';
+import { EN_LIGNE, modifiable, PAGE_PROJETS } from '../enligne/adresse';
 import { apercu } from '../modes/rpg/apercu';
 import { el } from '../modes/rpg/ui/dom';
 import type { Retro } from '../retro/types';
@@ -18,7 +18,7 @@ export function mount(root: HTMLElement, retro: Retro): () => void {
       el('a', { class: 'ac-carte ac-keynote', href: to('keynote') }, el('span', { class: 'ac-annee', 'aria-hidden': 'true', text: String(retro.annee) }),
         el('div', {}, el('h2', { text: 'Keynote' }), el('p', { text: "Faire défiler l'année, ou la présenter en plein écran." })))),
     el('footer', {},
-      estPartage(retro.id) ? null : el('a', { href: to('editeur'), text: 'Modifier' }),
+      modifiable(retro.id) ? el('a', { href: to('editeur'), text: 'Modifier' }) : null,
       EN_LIGNE ? el('a', { href: PAGE_PROJETS, text: 'Mes projets' }) : null)));
   const stop = apercu(map, retro, matchMedia('(prefers-reduced-motion: reduce)').matches);
   return () => { stop(); root.replaceChildren(); };

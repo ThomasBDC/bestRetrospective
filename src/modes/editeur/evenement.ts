@@ -157,7 +157,7 @@ export function eventForm(ctx: FormContext): HTMLElement {
 }
 
 /** Réduit une photo d'appareil et retire ses données cachées, dont le lieu de la prise de vue. */
-export async function shrink(file: File, max = 1800): Promise<Blob> {
+export async function shrink(file: Blob, max = 1800): Promise<Blob> {
   const image = await createImageBitmap(file), k = Math.min(1, max / Math.max(image.width, image.height));
   const c = el('canvas', { width: Math.max(1, Math.round(image.width * k)), height: Math.max(1, Math.round(image.height * k)) }), g = c.getContext('2d')!;
   g.fillStyle = '#ffffff';

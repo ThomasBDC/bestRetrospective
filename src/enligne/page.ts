@@ -2,8 +2,9 @@ import '@fontsource-variable/inter/opsz.css';
 import './style.css';
 import { DEFAULT_RETRO } from '../config';
 import { el } from '../modes/rpg/ui/dom';
-import { innerCarte, isObj, PERSO, RetroError, type Obj } from '../retro/load';
-import { pickFile, readPerso } from '../retro/perso';
+import { lireFichier, pickFile } from '../retro/fichier';
+import { RetroError } from '../retro/load';
+import { effacerAncienne, lireAncienne, ouvrirSesPhotos } from './ancienne';
 import * as api from './projets';
 
 /** « Mes projets » : le compte, la liste des projets, les invitations et le partage. */
@@ -79,23 +80,43 @@ export async function mount(root: HTMLElement) {
       e.preventDefault();
       void agir(ok, async () => ouvrirNeuf(await api.creer({ titre: titre.value.trim(), annee: Number(annee.value), evenements: [] }, DEFAULT_RETRO)));
     } }, champ('Titre', titre), champ('Année', annee), ok);
-    const fichier = bouton('Depuis un fichier', async () => {
+    const fichier = bouton('Importer un fichier', async () => {
       const f = await pickFile();
       if (!f) return;
-      let raw: unknown;
-      try { raw = JSON.parse(await f.text()); } catch { raw = null; }
-      if (!isObj(raw)) throw new RetroError(`« ${f.name} » n'est pas un fichier de rétrospective.`, ["Il faut un fichier .json, comme celui que donne l'éditeur."]);
+      const raw = await lireFichier(f);
       dire('Mise en ligne…');
       ouvrirNeuf(await api.creer(raw, DEFAULT_RETRO));
     });
-    const perso = readPerso();
-    const ici = perso ? bouton('Mettre en ligne celle de ce navigateur', async () => {
-      const raw = JSON.parse(perso.source) as Obj;
-      dire('Mise en ligne…');
-      ouvrirNeuf(await api.creer({ ...raw, ...(innerCarte(raw) ? {} : { carte: undefined }) }, perso.base));
-    }) : null;
-    const neuf = el('button', { type: 'button', text: 'Nouveau projet', 'aria-expanded': 'false', onclick: () => { form.hidden = !form.hidden; neuf.setAttribute('aria-expanded', String(!form.hidden)); if (!form.hidden) titre.focus(); } });
-    return el('section', { class: 'pr-creer' }, el('div', { class: 'pr-actions' }, neuf, fichier, ici, perso ? el('a', { href: `?retro=${PERSO}`, text: 'La voir' }) : null), form);
+    /** Un bouton qui montre ou cache ce qui le suit. */
+    const deplier = (text: string, box: HTMLElement, cls?: string, ouvert?: () => void) => {
+      const b = el('button', { type: 'button', class: cls, text, 'aria-expanded': 'false', onclick: () => { box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) ouvert?.(); } });
+      return b;
+    };
+    const zero = deplier('Partir de zéro', form, undefined, () => titre.focus());
+    const choix = el('div', { class: 'pr-choix', hidden: true }, el('div', { class: 'pr-actions' }, zero, fichier), form);
+    return el('section', { class: 'pr-creer' }, deplier('Nouveau projet', choix, 'pr-fort', () => zero.focus()), choix);
+  };
+  /** Ce qui reste du temps où l'éditeur gardait une rétrospective dans le navigateur. Disparaît une fois en ligne. */
+  const restee = (moi: api.Compte) => {
+    const a = lireAncienne();
+    if (!a) return null;
+    const titre = `${String(a.raw.titre ?? 'Sans titre')} ${String(a.raw.annee ?? '')}`.trim();
+    return el('section', { class: 'pr-projet pr-restee' }, el('div', { class: 'pr-tete' },
+      el('div', {}, el('h2', { text: `« ${titre} » n'est pas en ligne` }), el('p', { text: "Cette copie est seulement dans ce navigateur. Mets-la en ligne pour continuer à la modifier, ou supprime-la si tu n'en as plus besoin." })),
+      el('div', { class: 'pr-actions' },
+        bouton('Mettre en ligne', async () => {
+          dire('Mise en ligne…');
+          await ouvrirSesPhotos();
+          const r = await api.creer(a.raw, a.base);
+          // S'il manque une photo, on garde la copie : elle est peut-être encore récupérable.
+          if (!r.absentes.length) await effacerAncienne();
+          ouvrirNeuf(r);
+        }, 'pr-fort'),
+        bouton('Supprimer', async () => {
+          if (!confirm(`Supprimer la copie de « ${titre} » gardée dans ce navigateur ? On ne peut pas revenir en arrière. Tes projets en ligne ne changent pas.`)) return;
+          await effacerAncienne();
+          await pageProjets(moi);
+        }, 'pr-danger'))));
   };
 
   const reglages = async (p: api.Projet, moi: api.Compte, box: HTMLElement) => {
@@ -156,8 +177,9 @@ export async function mount(root: HTMLElement) {
     };
     corps.replaceChildren(
       el('div', { class: 'pr-moi' }, el('span', { text: moi.email }), bouton('Se déconnecter', async () => { await api.deconnexion(); pageCompte(null, false); }, 'pr-lien')),
+      ...[restee(moi)].filter((n) => n !== null),
       creation(),
-      projets.length ? el('ul', { class: 'pr-liste' }, ...projets.map(carte)) : el('p', { class: 'pr-vide', text: "Aucun projet pour l'instant. Crées-en un, ou pars d'un fichier que tu as déjà." }));
+      projets.length ? el('ul', { class: 'pr-liste' }, ...projets.map(carte)) : el('p', { class: 'pr-vide', text: "Aucun projet pour l'instant. Crées-en un avec « Nouveau projet »." }));
   };
 
   // ——— Arrivée ———

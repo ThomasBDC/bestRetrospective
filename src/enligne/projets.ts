@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_RETRO, SUPABASE } from '../config';
 import { innerCarte, isObj, localPhotos, parseRetro, RetroError, retroFolder, writeRetro, type Obj } from '../retro/load';
-import { mapPhotos, nomPhoto } from '../retro/perso';
+import { mapPhotos, nomPhoto } from '../retro/fichier';
 import type { Retro } from '../retro/types';
 
 /**

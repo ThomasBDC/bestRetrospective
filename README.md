@@ -53,10 +53,10 @@ La page d'accueil propose l'aventure ou la keynote. Une fois dans un mode, le me
 
 ## Modifier une rétrospective
 
-« Modifier », sur la page d'accueil (ou `?mode=editeur`), ouvre l'éditeur. Il marche sur le site comme en local. En haut, on choisit ce qu'il montre ; les deux vues modifient la même rétrospective :
+On modifie toujours un projet en ligne : le créer ou l'ouvrir dans [« Mes projets »](#les-projets-en-ligne), puis « Modifier ». La rétrospective d'exemple du site se regarde seulement. En haut de l'éditeur, on choisit ce qu'il montre ; les deux vues modifient la même rétrospective :
 
 - **Aventure** : la carte du jeu, où l'on place les objets.
-- **Keynote** (ou `?mode=editeur&vue=keynote`) : la page de présentation, sans ses animations. Cliquer sur un écran ou une tuile ouvre son formulaire, et l'aperçu suit chaque changement. Le triangle, en haut, ouvre la vraie page.
+- **Keynote** (ou `&vue=keynote` dans l'adresse) : la page de présentation, sans ses animations. Cliquer sur un écran ou une tuile ouvre son formulaire, et l'aperçu suit chaque changement. Le triangle, en haut, ouvre la vraie page.
 
 La liste de droite est commune : le titre, les mois, les événements et les chiffres. Le crayon ouvre le formulaire.
 
@@ -72,19 +72,13 @@ Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir
 
 ### Enregistrer
 
-**En ligne**, avec un compte, pour y travailler à plusieurs : voir [Les projets en ligne](#les-projets-en-ligne).
+« Enregistrer » envoie le travail en ligne, pour toutes les personnes du projet : voir [Les projets en ligne](#les-projets-en-ligne).
 
-**Sur le site, sans compte**, chacun travaille sur son propre fichier.
+« Télécharger », dans le menu « ⋯ », donne **un seul fichier** qui contient tout : événements, carte et photos. Il sert de copie de secours, ou à créer un autre projet.
 
-1. « Importer un fichier », dans le menu « ⋯ », ouvre un fichier enregistré plus tôt. Sinon, on part de la rétrospective affichée.
-2. « Enregistrer » télécharge **un seul fichier** qui contient tout : événements, carte et photos. Il faut le garder.
-3. Pour la montrer, il suffit d'envoyer ce fichier : on l'importe dans l'éditeur (« Modifier », puis « ⋯ » et « Importer un fichier »).
+Pour publier un de ces fichiers avec le site, le ranger dans `public/retros/<nom>/retro.json` et supprimer l'ancien `carte.json`.
 
-La rétrospective importée reste aussi dans le navigateur (`?retro=importee`), et rien n'est envoyé sur Internet. Elle ne change pas ce que voient les autres visiteurs.
-
-Pour publier un de ces fichiers sur le site, le ranger dans `public/retros/<nom>/retro.json` et supprimer l'ancien `carte.json`.
-
-**En local** (`npm run dev`), « Enregistrer » écrit directement `retro.json` et `carte.json` dans `public/retros/<nom>/`, seulement ceux qui ont changé. Les photos ajoutées vont tout de suite dans `photos/`. Supprimer `carte.json` rend la carte automatique.
+**Seule exception, pour travailler sur le code** : avec `npm run dev`, on peut aussi modifier les rétrospectives de `public/retros/`. « Enregistrer » écrit alors directement `retro.json` et `carte.json` dans `public/retros/<nom>/`, seulement ceux qui ont changé. Les photos ajoutées vont tout de suite dans `photos/`. Supprimer `carte.json` rend la carte automatique.
 
 Dans tous les cas, les photos sont réduites et perdent leurs données cachées (lieu, appareil).
 
@@ -96,7 +90,7 @@ Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins
 
 ## Les projets en ligne
 
-« Mes projets », sur la page d'accueil, demande un compte (adresse e-mail et mot de passe). On y crée un projet vide, à partir d'un fichier, ou à partir de la rétrospective ouverte dans ce navigateur. Dans l'éditeur, « Mettre en ligne » y mène aussi.
+« Mes projets », sur la page d'accueil, demande un compte (adresse e-mail et mot de passe). « Nouveau projet » propose de partir de zéro ou d'importer un fichier. S'il reste une rétrospective dans le navigateur, du temps où l'éditeur les gardait là, la page propose de la mettre en ligne ou de la supprimer.
 
 - **Modifier à plusieurs** : le propriétaire saisit l'adresse de la personne et lui envoie lui-même le lien d'invitation. Le lien ne sert qu'une fois, avec cette adresse.
 - **Enregistrer** : si quelqu'un a enregistré entre-temps, les changements des deux sont gardés. Si les deux ont changé la même chose, l'éditeur demande quelle version garder. « Enregistrer » sans rien avoir changé récupère les changements des autres.
@@ -111,7 +105,7 @@ Le site est relié au projet « best-retrospective » (région de Paris, offre g
 
 1. Appliquer `supabase/migrations/` au projet.
 2. **Authentication > Sign In / Providers > Email** : désactiver « Confirm email », et demander au moins 8 caractères au mot de passe.
-3. Mettre l'adresse du projet et sa clé « publishable » dans `src/config.ts`. Cette clé est publique ; la clé « secret », elle, ne doit jamais s'y trouver. Sans ces deux valeurs, le site marche sans les projets en ligne.
+3. Mettre l'adresse du projet et sa clé « publishable » dans `src/config.ts`. Cette clé est publique ; la clé « secret », elle, ne doit jamais s'y trouver. Sans ces deux valeurs, le site permet seulement de regarder.
 
 ### Essayer en local
 
@@ -119,7 +113,7 @@ Avec Docker : `npx supabase start`, puis un fichier `.env.local` avec `VITE_SUPA
 
 ### Le code (`src/enligne/`)
 
-`projets.ts` parle à Supabase, `fusion.ts` assemble deux versions (sans dépendance au navigateur, donc testable), `page.ts` est la page des projets. Supabase n'est chargé que si on ouvre un projet en ligne.
+`projets.ts` parle à Supabase, `fusion.ts` assemble deux versions (sans dépendance au navigateur, donc testable), `page.ts` est la page des projets, `ancienne.ts` récupère une rétrospective restée dans le navigateur. Supabase n'est chargé que si on ouvre un projet en ligne.
 
 ## La keynote
 

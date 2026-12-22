@@ -9,3 +9,5 @@ const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 export const estProjet = (id: string) => new RegExp(`^${UUID}$`).test(id);
 /** ?retro=partage-<uuid> : un projet ouvert par son lien de lecture. */
 export const estPartage = (id: string) => new RegExp(`^partage-${UUID}$`).test(id);
+/** On ne modifie que ce qui est en ligne. Exception : avec `npm run dev`, les fichiers de public/retros/. */
+export const modifiable = (id: string) => (EN_LIGNE && estProjet(id)) || (import.meta.env.DEV && !estPartage(id));
