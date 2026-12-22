@@ -4,7 +4,7 @@ type Fall = { n: number; vx: number; vy: number; sway: number; colors: string[];
 /** Ce qui flotte dans l'air chaque mois. */
 const AIR: (Fall | null)[] = [
   { n: 60, vx: -6, vy: 20, sway: 5, colors: ['#ffffff', '#dfeaf8'], size: [2, 2] },
-  { n: 34, vx: 5, vy: 24, sway: 8, colors: ['#d9483b', '#f2b632', '#3b7fc4', '#58b368', '#e98fb0'], size: [2, 3] },
+  { n: 22, vx: -4, vy: 16, sway: 6, colors: ['#ffffff', '#dfeaf8'], size: [2, 2] },
   null,
   { n: 40, vx: -12, vy: 15, sway: 10, colors: ['#ffb9cf', '#ffe0ea', '#f796b6'], size: [3, 2] },
   { n: 16, vx: 7, vy: -3, sway: 9, colors: ['#ffffff'], size: [2, 2] },

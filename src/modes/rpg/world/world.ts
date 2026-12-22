@@ -221,8 +221,8 @@ export function buildWorld(retro: Retro): World {
   put('summary', 99, 47, 4, 2, { role: 'summary' });
   keep(97, 42, 8, 5);
   for (const [x, y] of [[94, 46], [108, 46], [94, 54], [108, 54]]) lamp(x, y);
-  landmark('stall', 87, 44, 3, 1);
-  landmark('stall', 91, 55, 3, 1);
+  landmark('cottage', 87, 43, 4, 2);
+  put('bench', 96, 48); put('bench', 105, 48);
 
   // ——— Panneaux d'entrée ———
   const spawns: Tile[] = [];

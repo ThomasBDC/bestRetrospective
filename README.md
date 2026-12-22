@@ -43,7 +43,7 @@ npm run build    # fabriquer le site statique dans dist/
 
 - **`decor`** : l'objet qui représente l'événement dans le jeu. Au choix : `tableau` (par défaut, montre la photo en miniature), `gateau`, `cadeau`, `maison`, `tente`, `feu`, `valise`, `avion`, `train`, `voiture`, `velo`, `bateau`, `scene`, `trophee`, `fusee`, `ordinateur`, `livre`, `table`, `coeur`, `landau`, `chat`.
 - **`personnages`** : on choisit l'un d'eux pour jouer. `coiffure` : `court`, `long` ou `casquette`. Ceux qui ont une phrase dans `paroles` attendent à côté de l'événement (deux au maximum par événement).
-- **`chiffres`** : les grands nombres du bilan, au pied du sapin de décembre.
+- **`chiffres`** : les grands nombres du bilan, au pied de la grande horloge de décembre.
 
 Une erreur dans le fichier s'affiche à l'ouverture, avec la liste de tout ce qu'il faut corriger.
 

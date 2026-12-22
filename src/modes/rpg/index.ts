@@ -135,7 +135,7 @@ export const mount: Mount = (root, retro) => {
           audio.play('found');
           if (!allSeen && found.size === retro.evenements.length) {
             allSeen = true;
-            announce('Tous les souvenirs retrouvés !', 'Rendez-vous au grand sapin de décembre.');
+            announce('Tous les souvenirs retrouvés !', 'Rendez-vous à la grande horloge de décembre.');
             audio.play('all');
           }
         }
@@ -159,7 +159,7 @@ export const mount: Mount = (root, retro) => {
     if (best.evenements.length > 2) slides.push({ chiffre: best.nom, texte: `le mois le plus rempli, avec ${best.evenements.length} souvenirs.` });
     slides.push(...retro.chiffres.map((c) => ({ chiffre: c.valeur, texte: c.legende })));
     if (!calm) fireworks.start(clock, 600);
-    view({ titre: 'Le bilan', detail: 'Au pied du grand sapin', slides, onClose: () => fireworks.start(clock, calm ? 0 : 6) });
+    view({ titre: 'Le bilan', detail: 'Au pied de la grande horloge', slides, onClose: () => fireworks.start(clock, calm ? 0 : 6) });
   };
   const notebook = (month = zone) => {
     if (!started || modal) return;

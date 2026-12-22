@@ -11,7 +11,7 @@ export const DECOR_SIZE: Record<Decor, [w: number, h: number]> = {
 export const FLAVOR: Record<string, string[]> = {
   snowman: ["C'est un bonhomme de neige. Il a l'air ravi d'être en janvier."],
   cottage: ["C'est fermé. On entend rire à l'intérieur."],
-  stall: ['Le stand est fermé, mais ça sent encore la crêpe.'],
+  stall: ['Le marché est fini, mais ça sent encore la soupe à l’oignon.'],
   fountain: ["L'eau est fraîche. Quelques pièces brillent au fond."],
   kiosk: ["Le kiosque est vide. Il reste une partition : « été, première mesure »."],
   scarecrow: ["L'épouvantail te regarde. Tu décides de ne pas le regarder."],

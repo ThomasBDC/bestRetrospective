@@ -10,7 +10,7 @@
   ],
   "mois": {
     "1": { "titre": "Le grand froid", "resume": "L'année démarre sous la neige, avec de bonnes résolutions et des gants dépareillés." },
-    "2": { "titre": "Le carnaval", "resume": "Il fait encore gris, alors on sort les couleurs." },
+    "2": { "titre": "Le marché d'hiver", "resume": "Il fait encore gris, alors on sort les couleurs." },
     "3": { "titre": "Le dégel", "resume": "Le ruisseau recoule, le potager aussi." },
     "4": { "titre": "Les cerisiers", "resume": "Trois semaines de fleurs et un nouveau venu." },
     "5": { "titre": "Les grands ponts", "resume": "Peu de jours travaillés, beaucoup de kilomètres." },
@@ -20,12 +20,12 @@
     "9": { "titre": "Les vendanges", "resume": "La rentrée, mais avec du raisin." },
     "10": { "titre": "La forêt rousse", "resume": "Les champignons se cherchent, les citrouilles se trouvent." },
     "11": { "titre": "La brume", "resume": "Un mois pour lire, réparer et préparer la suite." },
-    "12": { "titre": "Les lumières", "resume": "On se retrouve autour du sapin pour compter les souvenirs." }
+    "12": { "titre": "La grande horloge", "resume": "On se retrouve sur la place pour compter les souvenirs avant minuit." }
   },
   "evenements": [
     { "date": "2026-01-10", "dateFin": "2026-01-12", "titre": "Week-end à la montagne", "lieu": "Le Grand-Bornand", "decor": "maison", "texte": "Un chalet pour huit, deux salles de bain, zéro réseau. On a tenu trois jours et personne n'a voulu redescendre.", "photos": [{ "src": "photos/neige-1.svg", "legende": "Le premier matin, avant que quelqu'un ne marche dedans." }, { "src": "photos/neige-2.svg", "legende": "17 h, retour au chaud." }], "paroles": [{ "qui": "theo", "dit": "J'avais dit que je savais skier. Je n'avais pas dit depuis quand." }] },
     { "date": "2026-01-24", "titre": "Les 30 ans d'Inès", "lieu": "Lyon", "decor": "gateau", "texte": "Une fête surprise dont Inès était au courant depuis une semaine. Inès a très bien joué l'étonnement.", "photos": [{ "src": "photos/gateau-1.svg", "legende": "Trente bougies, sept visibles." }], "paroles": [{ "qui": "ines", "dit": "Je n'ai rien vu venir. Rien du tout. Promis." }] },
-    { "date": "2026-02-14", "titre": "Le bal masqué", "lieu": "Salle des fêtes", "decor": "coeur", "texte": "Un bal, quarante masques, et Sami qui a dansé une heure avec la mauvaise personne.", "photos": [{ "src": "photos/ville-1.svg", "legende": "La ville, en sortant." }], "paroles": [{ "qui": "sami", "dit": "En ma défense, c'était un très bon masque." }] },
+    { "date": "2026-02-21", "titre": "Le mariage de Nora et Paul", "lieu": "Lyon", "decor": "coeur", "texte": "Deux oui parfaitement synchronisés, et les alliances dans la mauvaise veste.", "photos": [{ "src": "photos/ville-1.svg", "legende": "La ville, en sortant." }], "paroles": [{ "qui": "sami", "dit": "En ma défense, les deux vestes se ressemblaient beaucoup." }] },
     { "date": "2026-02-27", "titre": "Le prix du quartier", "decor": "trophee", "texte": "Premier prix du concours de crêpes. Le jury parle encore de la numéro 4.", "photos": [] },
     { "date": "2026-03-07", "titre": "Le site est en ligne", "decor": "fusee", "texte": "Trois mois de travail, un bouton, et tout le monde qui retient son souffle.", "photos": [{ "src": "photos/atelier-1.svg", "legende": "Le mur de notes, la veille." }, { "src": "photos/groupe-1.svg", "legende": "Le lendemain." }], "paroles": [{ "qui": "lou", "dit": "Ça marchait sur ma machine. Et pour une fois, partout ailleurs aussi." }] },
     { "date": "2026-03-21", "titre": "Premier jour du potager", "decor": "tableau", "texte": "Douze rangs de radis, parce qu'on avait mal lu le paquet.", "photos": [{ "src": "photos/fleurs-1.svg", "legende": "Le terrain, avec beaucoup d'optimisme." }] },
@@ -45,7 +45,7 @@
     { "date": "2026-10-24", "titre": "Le livre est fini", "decor": "livre", "texte": "212 pages, quatre ans, et un dernier chapitre réécrit la veille de l'impression.", "photos": [{ "src": "photos/atelier-1.svg", "legende": "Le plan du chapitre 9, version 14." }] },
     { "date": "2026-11-14", "titre": "Escale à Montréal", "decor": "avion", "texte": "Six heures de décalage et une tempête de neige en guise d'accueil.", "photos": [{ "src": "photos/neige-2.svg", "legende": "Vue du hublot, ou presque." }], "paroles": [{ "qui": "sami", "dit": "Ils appellent ça « un petit frais »." }] },
     { "date": "2026-11-28", "titre": "La valise retrouvée", "decor": "valise", "texte": "Perdue en juillet, rendue en novembre. Le maillot de bain était encore humide.", "photos": [] },
-    { "date": "2026-12-12", "titre": "Le grand échange de cadeaux", "decor": "cadeau", "texte": "Budget de dix euros, respecté par une personne sur huit.", "photos": [{ "src": "photos/gateau-1.svg", "legende": "La bûche compte comme un cadeau." }], "paroles": [{ "qui": "ines", "dit": "Dix euros, c'était une moyenne, non ?" }] },
+    { "date": "2026-12-12", "titre": "Le pot de départ de Jo", "decor": "cadeau", "texte": "Quarante ans de maison, trois minutes de discours, et une carte signée deux fois par tout le monde.", "photos": [{ "src": "photos/gateau-1.svg", "legende": "Le gâteau, avant le discours." }], "paroles": [{ "qui": "ines", "dit": "Trois minutes, montre en main. On avait parié sur trente." }] },
     { "date": "2026-12-19", "titre": "La photo de fin d'année", "decor": "tableau", "texte": "Toute la bande au même endroit, au même moment, les yeux ouverts. Onzième essai.", "photos": [{ "src": "photos/groupe-1.svg", "legende": "À l'année prochaine." }] }
   ],
   "chiffres": [

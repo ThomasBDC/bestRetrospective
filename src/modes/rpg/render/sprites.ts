@@ -143,13 +143,13 @@ const lamp = (snow: boolean) => {
   if (snow) p.snow(2, 0, 5);
   return p.outline().shadow(8, 35, 6, 1.6);
 };
-const CARNIVAL = [RED, GOLD, BLUE, '#58b368', '#e98fb0'];
+const BUNTING = [RED, GOLD, BLUE, '#58b368', '#e98fb0'];
 const garland = () => {
   const p = new Pix(100, 36).rect(5, 4, 3, 30, WOOD_D).rect(92, 4, 3, 30, WOOD_D).rect(4, 2, 5, 3, GOLD).rect(91, 2, 5, 3, GOLD);
   for (let x = 8; x < 92; x++) p.px(x, 6 + 9 * Math.sin(((x - 8) / 84) * Math.PI), INK);
   for (let i = 0; i < 9; i++) {
     const x = 12 + i * 9, y = 7 + 9 * Math.sin(((x - 6) / 84) * Math.PI);
-    p.poly([[x - 3, y], [x + 4, y], [x + 0.5, y + 8]], CARNIVAL[i % 5]);
+    p.poly([[x - 3, y], [x + 4, y], [x + 0.5, y + 8]], BUNTING[i % 5]);
   }
   return p.outline();
 };
@@ -226,31 +226,27 @@ const scarecrow = () => {
 };
 const bench = () => new Pix(18, 18).rect(2, 5, 14, 3, WOOD).rect(2, 10, 14, 3, lighter(WOOD, 0.2)).rect(3, 13, 2, 3, '#4c5674').rect(13, 13, 2, 3, '#4c5674').rect(3, 8, 1, 2, '#4c5674').rect(14, 8, 1, 2, '#4c5674').outline().shadow(9, 15, 8, 1.5);
 
-const bigTree = (f: number) => {
-  const p = new Pix(76, 104), t = GREENS.winter;
-  p.rect(33, 86, 10, 13, '#8a5e43').rect(39, 86, 4, 13, '#674433');
-  for (const [top, bottom, half] of [[52, 92, 34], [32, 68, 27], [16, 46, 19], [6, 26, 12]]) {
-    for (let y = top; y < bottom; y++) {
-      const k = (y - top) / (bottom - top), w = half * k + 1;
-      for (let x = Math.ceil(38 - w); x <= 37 + w; x++) {
-        if (y > bottom - 4 && x % 7 < 3) continue;
-        p.px(x, y, t[k > 0.86 ? 0 : (x * 3 + y * 5) % 17 < 3 ? 3 : (x - 38) / half < -0.2 ? 2 : (x - 38) / half > 0.4 ? 0 : 1]);
-      }
-      if (k > 0.72 && k < 0.8) for (let x = Math.ceil(39 - w); x <= 36 + w; x++) if (((x + y) >> 2) % 3 === 0) p.px(x, y, GOLD);
-    }
+/** La grande horloge : elle marque la fin de l'année, et le balancier bat dans sa fenêtre. */
+const clockTower = (f: number) => {
+  const p = new Pix(76, 104), stone = '#d8d3dc', slate = '#4f6391';
+  p.rect(8, 93, 60, 7, '#aeb6cc').rect(8, 93, 60, 2, '#e3e8f5').rect(13, 87, 50, 6, '#c3cbe0').rect(13, 87, 50, 1, '#f0f3fa');
+  p.rect(19, 34, 38, 53, stone).rect(50, 34, 7, 53, darker(stone, 0.2));
+  for (let y = 38; y < 87; y += 6) {
+    p.rect(19, y, 38, 1, darker(stone, 0.18));
+    for (let x = y % 12 === 2 ? 24 : 29; x < 56; x += 10) p.rect(x, y + 1, 1, 5, darker(stone, 0.18));
   }
-  p.outline();
-  const lights = [RED, GOLD, '#6fc3ff', '#ff9fc0', '#ffffff'];
-  for (let i = 0; i < 26; i++) {
-    const y = 18 + i * 2.8, w = 5 + (((i * 2.8) % 27) / 27) * 14 + i * 0.35, x = 38 + Math.sin(i * 2.4) * w;
-    const c = lights[(i + f) % 5];
-    if (p.get(Math.round(x), Math.round(y))) p.ell(x, y, 1.8, 1.8, c).px(x - 1, y - 1, '#ffffff');
-  }
-  p.poly([[38, 0], [40.5, 5], [46, 5.5], [42, 9], [43.5, 14], [38, 11], [32.5, 14], [34, 9], [30, 5.5], [35.5, 5]], f % 2 ? '#ffe28a' : GOLD);
-  [[12, RED, GOLD], [23, BLUE, CREAM], [50, '#58b368', RED], [61, GOLD, RED]].forEach(([x, a, b]) => {
-    p.rect(+x - 1, 88, 11, 11, INK).block(+x, 89, 9, 9, a as string).rect(+x + 4, 89, 2, 9, b as string).rect(+x, 92, 9, 2, b as string);
-  });
-  return p.shadow(38, 99, 33, 4);
+  p.rect(16, 31, 44, 4, '#f0edf3').rect(16, 34, 44, 1, darker(stone, 0.3));
+  // Beffroi, cloche et toit.
+  p.rect(23, 21, 30, 10, stone).rect(29, 21, 18, 10, '#3a4260').ball(38, 25, 4, 4, GOLD).rect(33, 28, 11, 2, GOLD).rect(37, 30, 2, 1, darker(GOLD));
+  p.poly([[38, 3], [58, 21], [18, 21]], slate).poly([[38, 3], [58, 21], [44, 21]], darker(slate)).rect(16, 20, 44, 2, darker(slate, 0.4));
+  p.rect(37, 0, 2, 5, GOLD);
+  // Cadran : minuit moins cinq.
+  p.ell(38, 47, 13, 13, darker(GOLD)).ell(38, 47, 11.5, 11.5, '#fffaf0');
+  for (let h = 0; h < 12; h++) p.px(38 + 9.6 * Math.sin((h * Math.PI) / 6), 47 - 9.6 * Math.cos((h * Math.PI) / 6), INK);
+  p.line(38, 47, 34, 39, INK).line(38, 47, 38, 41, RED).rect(37, 46, 2, 2, INK);
+  // Balancier.
+  p.rect(31, 64, 14, 19, WOOD_D).rect(32, 65, 12, 17, '#ffe08a').line(38, 65, 38 + f * 3, 76, INK).ball(38 + f * 3, 77, 2.4, 2.4, GOLD);
+  return p.snow(3, 0, 32).outline().shadow(38, 99, 33, 4);
 };
 
 // ——— Objets-souvenirs ———
@@ -380,7 +376,7 @@ export function createSprites() {
       }
       case 'bush': {
         const tones = [GREENS.winter, GREENS.pine, GREENS.spring, GREENS.spring, GREENS.may, GREENS.june, GREENS.june, GREENS.pine, GREENS.olive, GREENS.orange, GREENS.red, GREENS.winter][z];
-        const berry = [undefined, undefined, undefined, '#ffb9cf', '#ef5a5a', undefined, '#ff7f5c', undefined, '#7b4a9e', undefined, undefined, RED][z];
+        const berry = [undefined, undefined, undefined, '#ffb9cf', '#ef5a5a', undefined, '#ff7f5c', undefined, '#7b4a9e', undefined, undefined, undefined][z];
         return memo(`bush-${z}`, () => still(bush(tones, snowy(z), berry)));
       }
       case 'rock': return memo(`rock-${snowy(z)}`, () => still(rock(snowy(z))));
@@ -397,7 +393,7 @@ export function createSprites() {
       case 'parasol': return memo(`parasol-${v % 3}`, () => still(parasol([RED, BLUE, '#2fa58b'][v % 3])));
       case 'campTent': return memo(`campTent-${v % 2}`, () => still(campTent(v % 2 ? '#4f9d8f' : '#d9684a', true), { x: 26, y: 24, r: 34, c: '#a8741c' }));
       case 'boat': return memo('boat', () => still(boatHull(new Pix(52, 20), 4, 5, 44).rect(14, 7, 4, 3, WOOD_D).rect(30, 7, 4, 3, WOOD_D).outline()));
-      case 'summary': return memo('summary', () => anim(5, 2, bigTree, { x: 38, y: 56, r: 64, c: '#4a3410' }));
+      case 'summary': return memo('summary', () => anim(4, 2, (i) => clockTower([-1, 0, 1, 0][i]), { x: 38, y: 50, r: 46, c: '#7a5518' }));
       default: return memo(`${t.kind}-${v % 6}`, () => still(ROWS[t.kind](v)));
     }
   };
