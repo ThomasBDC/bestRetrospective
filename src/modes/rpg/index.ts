@@ -324,7 +324,7 @@ export const mount: Mount = (root, retro, menu) => {
     return el('button', { type: 'button', class: 'hero', 'aria-pressed': String(i === hero), onclick: () => { hero = i; portraits.forEach((p, j) => p.setAttribute('aria-pressed', String(j === i))); audio.play('blip'); } }, c, el('span', { text: h.nom }));
   });
   const begin = () => {
-    // Le bouton « changer de mode » passe de l'écran titre au bandeau du jeu.
+    // Le menu du haut passe de l'écran titre au bandeau du jeu.
     tools.append(menu);
     title.remove();
     transition(() => { started = true; zone = -1; game.classList.add('playing'); });

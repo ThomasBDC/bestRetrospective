@@ -1,6 +1,6 @@
 import './base.css';
 import { DEFAULT_RETRO } from './config';
-import { modeMenu } from './modes/menu';
+import { menuHaut } from './modes/menu';
 import { MODES } from './modes/registry';
 import { EN_LIGNE, estPartage, estProjet, PAGE_PROJETS } from './enligne/adresse';
 import { loadRetro, PERSO, RetroError } from './retro/load';
@@ -33,7 +33,7 @@ async function start() {
   }
   const { mount } = await mode.load();
   app.replaceChildren();
-  mount(app, retro, modeMenu(mode.id, retro.id));
+  mount(app, retro, menuHaut(retro));
 }
 
 async function ouvrir(id: string): Promise<Retro | null> {

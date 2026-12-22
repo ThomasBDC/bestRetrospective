@@ -17,11 +17,10 @@
   box-shadow: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
 }
 
-/* Changer de mode : dans le bandeau, l'écran titre et l'éditeur. */
+/* Menu du haut : dans le bandeau, l'écran titre et l'éditeur. */
 .rpg .mm-liste { background: var(--paper); box-shadow: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink); }
 .rpg .mm-liste a { padding: .35rem .8rem .45rem; color: var(--ink); text-align: left; }
 .rpg .mm-liste a:hover { background: var(--mist); }
-.rpg .mm-liste a[aria-current] { background: var(--accent); color: #fff; }
 .title .mm { position: absolute; top: calc(1rem + env(safe-area-inset-top)); right: calc(1rem + env(safe-area-inset-right)); }
 
 /* Bandeau du haut */

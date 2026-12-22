@@ -30,7 +30,7 @@ export function writePerso(source: string, base: string) {
 /** La rétrospective du navigateur, prête à afficher. */
 export function loadPerso(): Retro {
   const p = readPerso();
-  if (!p) throw new RetroError("Aucune rétrospective n'est ouverte dans ce navigateur.", ["Elle a été effacée, ou importée sur un autre appareil. Importe de nouveau ton fichier depuis la page d'accueil."]);
+  if (!p) throw new RetroError("Aucune rétrospective n'est ouverte dans ce navigateur.", ["Elle a été effacée, ou importée sur un autre appareil. Importe de nouveau ton fichier dans l'éditeur."]);
   const raw = JSON.parse(p.source) as Obj;
   return { ...parseRetro(PERSO, raw, retroFolder(p.base)), carte: innerCarte(raw), source: p.source };
 }

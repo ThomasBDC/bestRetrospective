@@ -49,14 +49,14 @@ Une erreur dans le fichier s'affiche à l'ouverture, avec la liste de tout ce qu
 
 ## Choisir un mode
 
-La page d'accueil propose l'aventure ou la keynote. Une fois dans un mode, le bouton en haut à droite permet d'en changer ou de revenir à l'accueil. Pour envoyer quelqu'un droit dans un mode, ajouter `?mode=rpg` ou `?mode=keynote` à l'adresse. En quittant l'éditeur par ce bouton, le travail en cours est enregistré comme avec « Jouer ».
+La page d'accueil propose l'aventure ou la keynote. Une fois dans un mode, le menu en haut à droite ramène à l'accueil de la rétrospective, pour en changer, ou à « Mes projets ». Pour envoyer quelqu'un droit dans un mode, ajouter `?mode=rpg` ou `?mode=keynote` à l'adresse. En quittant l'éditeur par ce menu, le travail en cours est enregistré comme avec le triangle « Jouer ».
 
 ## Modifier une rétrospective
 
 « Modifier », sur la page d'accueil (ou `?mode=editeur`), ouvre l'éditeur. Il marche sur le site comme en local. En haut, on choisit ce qu'il montre ; les deux vues modifient la même rétrospective :
 
 - **Aventure** : la carte du jeu, où l'on place les objets.
-- **Keynote** (ou `?mode=editeur&vue=keynote`) : la page de présentation, sans ses animations. Cliquer sur un écran ou une tuile ouvre son formulaire, et l'aperçu suit chaque changement. « Voir » ouvre la vraie page.
+- **Keynote** (ou `?mode=editeur&vue=keynote`) : la page de présentation, sans ses animations. Cliquer sur un écran ou une tuile ouvre son formulaire, et l'aperçu suit chaque changement. Le triangle, en haut, ouvre la vraie page.
 
 La liste de droite est commune : le titre, les mois, les événements et les chiffres. Le crayon ouvre le formulaire.
 
@@ -76,9 +76,9 @@ Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir
 
 **Sur le site, sans compte**, chacun travaille sur son propre fichier.
 
-1. « Importer » ouvre un fichier enregistré plus tôt. Sinon, on part de la rétrospective affichée.
+1. « Importer un fichier », dans le menu « ⋯ », ouvre un fichier enregistré plus tôt. Sinon, on part de la rétrospective affichée.
 2. « Enregistrer » télécharge **un seul fichier** qui contient tout : événements, carte et photos. Il faut le garder.
-3. Pour la montrer, il suffit d'envoyer ce fichier : on l'importe depuis la page d'accueil du site.
+3. Pour la montrer, il suffit d'envoyer ce fichier : on l'importe dans l'éditeur (« Modifier », puis « ⋯ » et « Importer un fichier »).
 
 La rétrospective importée reste aussi dans le navigateur (`?retro=importee`), et rien n'est envoyé sur Internet. Elle ne change pas ce que voient les autres visiteurs.
 
@@ -96,11 +96,11 @@ Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins
 
 ## Les projets en ligne
 
-« Mes projets en ligne », sur la page d'accueil, demande un compte (adresse e-mail et mot de passe). On y crée un projet vide, à partir d'un fichier, ou à partir de la rétrospective ouverte dans ce navigateur. Dans l'éditeur, « Mettre en ligne » y mène aussi.
+« Mes projets », sur la page d'accueil, demande un compte (adresse e-mail et mot de passe). On y crée un projet vide, à partir d'un fichier, ou à partir de la rétrospective ouverte dans ce navigateur. Dans l'éditeur, « Mettre en ligne » y mène aussi.
 
 - **Modifier à plusieurs** : le propriétaire saisit l'adresse de la personne et lui envoie lui-même le lien d'invitation. Le lien ne sert qu'une fois, avec cette adresse.
 - **Enregistrer** : si quelqu'un a enregistré entre-temps, les changements des deux sont gardés. Si les deux ont changé la même chose, l'éditeur demande quelle version garder. « Enregistrer » sans rien avoir changé récupère les changements des autres.
-- **Importer** : dans l'éditeur, un fichier remplace tout le contenu du projet (ou seulement sa carte, si c'est une carte seule). On peut annuler, et les autres ne voient rien avant « Enregistrer ».
+- **Importer** : dans l'éditeur, menu « ⋯ », un fichier remplace tout le contenu du projet (ou seulement sa carte, si c'est une carte seule). On peut annuler, et les autres ne voient rien avant « Enregistrer ».
 - **Faire regarder** : un projet est privé. Le propriétaire peut créer un lien de lecture, qui s'ouvre sans compte, et le couper. Une page déjà ouverte garde ses photos six heures au plus.
 
 Le site n'envoie aucun e-mail. Les adresses ne sont donc pas vérifiées, et un mot de passe oublié se change dans Supabase (**Authentication > Users**).
@@ -141,7 +141,7 @@ Tout ce qui se trouve dans `public/` est publié, y compris les photos qu'aucun 
 
 ## Ajouter un mode d'affichage
 
-Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, retro, menu)` et rend une fonction de nettoyage. `menu` est le bouton « changer de mode », à placer dans la barre du haut. Il faut ensuite inscrire le mode dans `src/modes/registry.ts` : il apparaît dans ce menu et s'ouvre avec `?mode=<id>`. La page d'accueil (`src/accueil/`) a une carte par mode, à ajouter à la main. Les données (`src/retro/`) sont communes à tous les modes.
+Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, retro, menu)` et rend une fonction de nettoyage. `menu` est le menu du haut, à placer dans la barre du haut. Il faut ensuite inscrire le mode dans `src/modes/registry.ts` : il s'ouvre avec `?mode=<id>`. La page d'accueil (`src/accueil/`) a une carte par mode, à ajouter à la main. Les données (`src/retro/`) sont communes à tous les modes.
 
 ## La keynote (`src/modes/keynote/`)
 

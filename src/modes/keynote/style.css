@@ -31,7 +31,6 @@
 .kn .mm-liste { padding: .4rem; border-radius: 1rem; background: #2a2a2d; box-shadow: 0 12px 40px rgb(0 0 0 / .6); font-size: .9375rem; }
 .kn .mm-liste a { padding: .6rem .9rem; border-radius: .65rem; color: #f5f5f7; }
 .kn .mm-liste a:hover { background: rgb(255 255 255 / .1); }
-.kn .mm-liste a[aria-current] { color: #6cb8ff; }
 .presente .kn-nav { transform: translateY(-100%); opacity: 0; visibility: hidden; }
 .presente { scrollbar-width: none; }
 .immobile { cursor: none; }

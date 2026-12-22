@@ -14,6 +14,7 @@ import { chapitre } from '../keynote/plan';
 import type { Mount } from '../registry';
 import { demander } from './conflits';
 import { eventForm, shrink } from './evenement';
+import { icone, menuPlus } from './outils';
 import { texteForm } from './textes';
 import { createGround } from '../rpg/render/ground';
 import { buildCharacter } from '../rpg/render/people';
@@ -385,16 +386,16 @@ export const mount: Mount = (root, initial, menu) => {
   host.addEventListener('click', (e) => { if (inPage(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   const status = el('span', { class: 'ed-status', role: 'status' });
-  const undoB = el('button', { class: 'key', type: 'button', text: 'Annuler', title: 'Ctrl+Z', onclick: () => undo() });
-  const redoB = el('button', { class: 'key', type: 'button', text: 'Rétablir', title: 'Ctrl+Y', onclick: () => redo() });
-  const autoB = el('button', { class: 'key', type: 'button', text: "Carte d'origine", title: 'Remet tout comme le jeu le place tout seul', onclick: () => commit(toCarte(buildWorld({ ...retro, carte: null }), retro)) });
-  const clearB = el('button', { class: 'key', type: 'button', text: 'Tout vider', title: "Ne garde que les panneaux et l'horloge", onclick: () => commit(elements.filter((e) => ASSET.get(e.type)?.fixe)) });
+  const undoB = icone('annuler', 'Annuler (Ctrl+Z)', () => undo());
+  const redoB = icone('retablir', 'Rétablir (Ctrl+Y)', () => redo());
+  const autoB = el('button', { type: 'button', text: "Remettre la carte d'origine", title: 'Remet tout comme le jeu le place tout seul', onclick: () => commit(toCarte(buildWorld({ ...retro, carte: null }), retro)) });
+  const clearB = el('button', { type: 'button', text: 'Vider la carte', title: "Ne garde que les panneaux et l'horloge", onclick: () => commit(elements.filter((e) => ASSET.get(e.type)?.fixe)) });
   /** Quitte l'éditeur pour un autre mode, ou l'accueil. Le travail en cours est enregistré avant, sinon on reste. */
   const leaveTo = async (href: string) => {
     flush();
     if (dirty() && !(project || enLigne ? await save() : keep())) return;
     const u = new URL(href, location.href);
-    u.searchParams.set('retro', docId);
+    if (!u.searchParams.has('page')) u.searchParams.set('retro', docId);
     location.href = u.href;
   };
   menu.addEventListener('click', (e) => {
@@ -453,19 +454,20 @@ export const mount: Mount = (root, initial, menu) => {
     }
   };
   let left = false;
-  const download = el('button', { class: 'key', type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
-  const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: enLigne ? 'Remplacer le contenu de ce projet par un fichier, ou seulement sa carte' : 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
+  const download = el('button', { type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
+  const importB = el('button', { type: 'button', text: 'Importer un fichier', title: enLigne ? 'Remplacer le contenu de ce projet par un fichier, ou seulement sa carte' : 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
-  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: () => void leaveTo(`?mode=${vue}`) });
-  const onlineB = el('button', { class: 'key', type: 'button', text: 'Mettre en ligne', title: 'Pour y travailler à plusieurs, avec un compte', onclick: () => { flush(); if (keep()) location.href = PAGE_PROJETS; } });
+  const playB = icone('jouer', 'Jouer', () => void leaveTo(`?mode=${vue}`));
+  const onlineB = el('button', { type: 'button', text: 'Mettre en ligne', title: 'Pour y travailler à plusieurs, avec un compte', onclick: () => { flush(); if (keep()) location.href = PAGE_PROJETS; } });
   const vues = ([['rpg', 'Aventure'], ['keynote', 'Keynote']] as const).map(([id, text]) => el('button', { type: 'button', class: 'ed-tab', 'data-vue': id, text, onclick: () => showVue(id) }));
   const bar = el('header', { class: 'ed-bar' },
-    el('h1', { text: 'Éditeur' }), el('div', { class: 'ed-vues', role: 'group', 'aria-label': 'Ce que montre l\'éditeur' }, ...vues), status,
-    undoB, redoB, autoB, clearB, importB, project || enLigne ? download : null, EN_LIGNE && !project && !enLigne ? onlineB : null, saveB, playB, menu);
+    el('h1', { class: 'sr', text: 'Éditeur' }), el('div', { class: 'ed-vues', role: 'group', 'aria-label': 'Ce que montre l\'éditeur' }, ...vues), status,
+    undoB, redoB, playB, menuPlus([EN_LIGNE && !project && !enLigne ? onlineB : null, importB, project || enLigne ? download : null, autoB, clearB]), saveB, menu);
 
   let message = '', messageTimer = 0;
   const say = (text: string) => { message = text; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message = ''; paintBar(); }, 6000); paintBar(); };
   const paintBar = () => {
+    menu.querySelector('.mm-projet')!.textContent = retro.titre;
     undoB.disabled = !past.length;
     redoB.disabled = !future.length;
     status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : enLigne ? 'Enregistré en ligne' : docId === PERSO ? 'Gardé dans ce navigateur' : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
@@ -641,7 +643,7 @@ export const mount: Mount = (root, initial, menu) => {
     if (form && editing) form.querySelector('.ed-warns')!.replaceChildren(...warnings(holderOf(editing)).map((w) => el('p', { class: 'ed-warn', text: w })));
     const e = elements[selected], a = e && ASSET.get(e.type);
     if (vue === 'keynote') {
-      inspector.replaceChildren(el('h2', { text: 'Keynote' }), el('p', { text: "Clique sur un écran ou une tuile pour le modifier. « Voir » ouvre la vraie page, avec ses animations." }));
+      inspector.replaceChildren(el('h2', { text: 'Keynote' }), el('p', { text: "Clique sur un écran ou une tuile pour le modifier. Le triangle, en haut, ouvre la vraie page avec ses animations." }));
     } else if (!e || !a) {
       inspector.replaceChildren(el('h2', { text: 'Aucun objet choisi' }), el('p', { text: "Clique sur un objet de la carte pour le relier à un événement. Glisse-le pour le déplacer." }));
     } else {
@@ -717,7 +719,7 @@ export const mount: Mount = (root, initial, menu) => {
     for (const v of vues) v.setAttribute('aria-pressed', String(v.dataset.vue === vue));
     palette.hidden = stage.hidden = autoB.hidden = clearB.hidden = kn;
     host.hidden = !kn;
-    playB.textContent = kn ? 'Voir' : 'Jouer';
+    playB.setAttribute('aria-label', kn ? 'Voir la keynote' : 'Jouer');
     if (!kn) { apercu?.fermer(); apercu = null; }
     history.replaceState(null, '', adresse(docId));
     paintPanel();

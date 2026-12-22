@@ -6,13 +6,13 @@ import { innerCarte, isObj, PERSO, RetroError, type Obj } from '../retro/load';
 import { pickFile, readPerso } from '../retro/perso';
 import * as api from './projets';
 
-/** « Mes projets en ligne » : le compte, la liste des projets, les invitations et le partage. */
+/** « Mes projets » : le compte, la liste des projets, les invitations et le partage. */
 export async function mount(root: HTMLElement) {
   const params = new URLSearchParams(location.search), jeton = params.get('invitation');
-  document.title = 'Mes projets en ligne';
+  document.title = 'Mes projets';
   const alerte = el('p', { class: 'pr-alerte', role: 'alert', hidden: true }), info = el('p', { class: 'pr-info', role: 'status', hidden: true });
   const corps = el('main');
-  root.append(el('div', { class: 'pr' }, el('header', {}, el('h1', { text: 'Mes projets en ligne' }), el('a', { href: './', text: 'Accueil' })), alerte, info, corps));
+  root.append(el('div', { class: 'pr' }, el('header', {}, el('h1', { text: 'Mes projets' }), el('a', { href: './', text: 'Accueil' })), alerte, info, corps));
 
   const montrer = (box: HTMLElement, text: string) => { box.textContent = text; box.hidden = !text; };
   const dire = (text: string) => { montrer(alerte, ''); montrer(info, text); };

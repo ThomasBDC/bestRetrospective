@@ -22,9 +22,8 @@
   background: linear-gradient(100deg, #2f7bff 10%, #7cc4ff 20%, #12a594 30%, #b8e986 39%, #ffe16b 48%, #ff9417 58%, #ff4538 68%, #e2307c 78%, #7a6bf0 90%); background-clip: text; -webkit-background-clip: text; color: transparent; }
 
 .ac footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 2rem; }
-.ac footer :is(a, button) { font: inherit; color: #2997ff; background: none; border: 0; padding: .7rem 0; text-decoration: none; cursor: pointer; }
-.ac footer :is(a, button):hover { text-decoration: underline; }
-.ac-probleme { flex-basis: 100%; text-align: center; color: #ffb3ab; }
+.ac footer a { color: #2997ff; padding: .7rem 0; text-decoration: none; }
+.ac footer a:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   .ac main { flex-direction: column; flex-shrink: 0; }
   .ac-carte { min-height: 15rem; }
