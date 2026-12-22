@@ -92,6 +92,7 @@ Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins
 
 « Mes projets », sur la page d'accueil, demande un compte (adresse e-mail et mot de passe). « Nouveau projet » propose de partir de zéro ou d'importer un fichier. S'il reste une rétrospective dans le navigateur, du temps où l'éditeur les gardait là, la page propose de la mettre en ligne ou de la supprimer.
 
+- **Renommer** : le bouton sur chaque projet. C'est le même titre que dans l'éditeur, et toutes les personnes du projet le voient changer.
 - **Modifier à plusieurs** : le propriétaire saisit l'adresse de la personne et lui envoie lui-même le lien d'invitation. Le lien ne sert qu'une fois, avec cette adresse.
 - **Enregistrer** : si quelqu'un a enregistré entre-temps, les changements des deux sont gardés. Si les deux ont changé la même chose, l'éditeur demande quelle version garder. « Enregistrer » sans rien avoir changé récupère les changements des autres.
 - **Importer** : dans l'éditeur, menu « ⋯ », un fichier remplace tout le contenu du projet (ou seulement sa carte, si c'est une carte seule). On peut annuler, et les autres ne voient rien avant « Enregistrer ».

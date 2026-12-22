@@ -160,6 +160,17 @@ export async function enregistrer(id: string, source: string, version: number): 
   return (data as { version: number } | null)?.version ?? null;
 }
 
+/** Change le titre, le même que dans l'éditeur, sans toucher au reste. */
+export async function renommer(id: string, titre: string) {
+  // Quelqu'un peut enregistrer au même moment : on repart alors de sa version.
+  for (let essai = 0; essai < 4; essai++) {
+    const p = await lire(id);
+    if (!p) throw new Error("ce projet n'existe plus, ou ton compte n'y a plus accès");
+    if (await enregistrer(id, writeRetro({ ...(JSON.parse(p.source) as Obj), titre }), p.version)) return;
+  }
+  throw new Error("quelqu'un d'autre enregistre ce projet en ce moment, réessaie");
+}
+
 /** Crée un projet avec ses photos. `absentes` : celles qu'on n'a pas retrouvées. */
 export async function creer(raw: Obj, base: string): Promise<{ id: string; absentes: string[] }> {
   parseRetro('nouveau', raw);

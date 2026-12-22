@@ -33,10 +33,10 @@
 .pr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .pr-actions > a.pr-fort { display: inline-flex; align-items: center; }
 .pr-creer { margin-bottom: 1.75rem; }
-.pr-neuf, .pr-inviter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; }
+.pr-neuf, .pr-inviter, .pr-renommer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; }
 .pr-choix { margin-top: 1rem; padding: 1.25rem; border-radius: 1.25rem; background: #101013; }
 .pr-neuf { margin-top: 1.25rem; }
-.pr-neuf .pr-champ:first-child, .pr-inviter .pr-champ { flex: 1 1 16rem; }
+.pr-neuf .pr-champ:first-child, .pr-inviter .pr-champ, .pr-renommer .pr-champ { flex: 1 1 16rem; }
 .pr-neuf .pr-champ:nth-child(2) { width: 7rem; }
 .pr-inviter { align-items: flex-start; }
 .pr-inviter button { margin-top: 1.9rem; }

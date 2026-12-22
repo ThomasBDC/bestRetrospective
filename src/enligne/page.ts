@@ -169,11 +169,19 @@ export async function mount(root: HTMLElement) {
         ouvrir.setAttribute('aria-expanded', String(!box.hidden));
       });
       ouvrir.setAttribute('aria-expanded', 'false');
-      return el('li', { class: 'pr-projet' },
-        el('div', { class: 'pr-tete' },
-          el('div', {}, el('h2', {}, el('a', { href: `?retro=${p.id}`, text: `${p.titre} ${p.annee}` })), el('p', { text: `Enregistré le ${date.format(new Date(p.modifie_le))}${p.role === 'editeur' ? ' · partagé avec toi' : ''}` })),
-          el('div', { class: 'pr-actions' }, el('a', { class: 'pr-fort', href: `?mode=editeur&retro=${p.id}`, text: 'Modifier' }), ouvrir)),
-        box);
+      const titre = el('input', { type: 'text', required: true, maxlength: 200, autocomplete: 'off' }), ok = el('button', { type: 'submit', class: 'pr-fort', text: 'Renommer' });
+      const fermer = () => { nom.hidden = true; tete.hidden = false; renommer.focus(); };
+      const nom = el('form', { class: 'pr-renommer', hidden: true, onkeydown: (e) => { if ((e as KeyboardEvent).key === 'Escape') fermer(); }, onsubmit: (e) => {
+        e.preventDefault();
+        const v = titre.value.trim();
+        if (!v || v === p.titre) return fermer();
+        void agir(ok, async () => { await api.renommer(p.id, v); await pageProjets(moi); dire(`Projet renommé en « ${v} ».`); });
+      } }, champ('Titre du projet', titre), ok, el('button', { type: 'button', text: 'Annuler', onclick: fermer }));
+      const renommer = el('button', { type: 'button', text: 'Renommer', onclick: () => { titre.value = p.titre; tete.hidden = true; nom.hidden = false; titre.focus(); titre.select(); } });
+      const tete = el('div', { class: 'pr-tete' },
+        el('div', {}, el('h2', {}, el('a', { href: `?retro=${p.id}`, text: `${p.titre} ${p.annee}` })), el('p', { text: `Enregistré le ${date.format(new Date(p.modifie_le))}${p.role === 'editeur' ? ' · partagé avec toi' : ''}` })),
+        el('div', { class: 'pr-actions' }, el('a', { class: 'pr-fort', href: `?mode=editeur&retro=${p.id}`, text: 'Modifier' }), renommer, ouvrir));
+      return el('li', { class: 'pr-projet' }, tete, nom, box);
     };
     corps.replaceChildren(
       el('div', { class: 'pr-moi' }, el('span', { text: moi.email }), bouton('Se déconnecter', async () => { await api.deconnexion(); pageCompte(null, false); }, 'pr-lien')),
