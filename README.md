@@ -72,7 +72,9 @@ Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir
 
 ### Enregistrer
 
-**Sur le site**, il n'y a ni compte ni serveur : chacun travaille sur son propre fichier.
+**En ligne**, avec un compte, pour y travailler à plusieurs : voir [Les projets en ligne](#les-projets-en-ligne).
+
+**Sur le site, sans compte**, chacun travaille sur son propre fichier.
 
 1. « Importer » ouvre un fichier enregistré plus tôt. Sinon, on part de la rétrospective affichée.
 2. « Enregistrer » télécharge **un seul fichier** qui contient tout : événements, carte et photos. Il faut le garder.
@@ -84,13 +86,39 @@ Pour publier un de ces fichiers sur le site, le ranger dans `public/retros/<nom>
 
 **En local** (`npm run dev`), « Enregistrer » écrit directement `retro.json` et `carte.json` dans `public/retros/<nom>/`, seulement ceux qui ont changé. Les photos ajoutées vont tout de suite dans `photos/`. Supprimer `carte.json` rend la carte automatique.
 
-Dans les deux cas, les photos sont réduites et perdent leurs données cachées (lieu, appareil).
+Dans tous les cas, les photos sont réduites et perdent leurs données cachées (lieu, appareil).
 
 Tant que ce n'est pas enregistré, un brouillon reste dans le navigateur et revient à la prochaine ouverture.
 
 Un événement sans objet sur la carte est placé tout seul, donc on peut en ajouter dans `retro.json` après coup. L'éditeur donne un `"id"` à chaque événement quand il écrit `retro.json` : c'est lui qui fait le lien avec la carte. Sans `id`, le lien se fait par la date et le titre, et se perd si on les change à la main.
 
 Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins vers les événements se tracent tout seuls.
+
+## Les projets en ligne
+
+« Mes projets en ligne », sur la page d'accueil, demande un compte (adresse e-mail et mot de passe). On y crée un projet vide, à partir d'un fichier, ou à partir de la rétrospective ouverte dans ce navigateur. Dans l'éditeur, « Mettre en ligne » y mène aussi.
+
+- **Modifier à plusieurs** : le propriétaire saisit l'adresse de la personne et lui envoie lui-même le lien d'invitation. Le lien ne sert qu'une fois, avec cette adresse.
+- **Enregistrer** : si quelqu'un a enregistré entre-temps, les changements des deux sont gardés. Si les deux ont changé la même chose, l'éditeur demande quelle version garder. « Enregistrer » sans rien avoir changé récupère les changements des autres.
+- **Faire regarder** : un projet est privé. Le propriétaire peut créer un lien de lecture, qui s'ouvre sans compte, et le couper. Une page déjà ouverte garde ses photos six heures au plus.
+
+Le site n'envoie aucun e-mail. Les adresses ne sont donc pas vérifiées, et un mot de passe oublié se change dans Supabase (**Authentication > Users**).
+
+### Relier un projet Supabase
+
+Le site est relié au projet « best-retrospective » (région de Paris, offre gratuite). Sans visite pendant environ une semaine, Supabase le met en pause : il faut alors le réveiller depuis leur site. Pour en relier un autre :
+
+1. Appliquer `supabase/migrations/` au projet.
+2. **Authentication > Sign In / Providers > Email** : désactiver « Confirm email », et demander au moins 8 caractères au mot de passe.
+3. Mettre l'adresse du projet et sa clé « publishable » dans `src/config.ts`. Cette clé est publique ; la clé « secret », elle, ne doit jamais s'y trouver. Sans ces deux valeurs, le site marche sans les projets en ligne.
+
+### Essayer en local
+
+Avec Docker : `npx supabase start`, puis un fichier `.env.local` avec `VITE_SUPABASE_URL=http://127.0.0.1:54321` et `VITE_SUPABASE_CLE=` suivi de la clé `PUBLISHABLE_KEY` affichée. `npm run test:acces` vérifie alors qui a le droit de quoi. À relancer après chaque changement des règles.
+
+### Le code (`src/enligne/`)
+
+`projets.ts` parle à Supabase, `fusion.ts` assemble deux versions (sans dépendance au navigateur, donc testable), `page.ts` est la page des projets. Supabase n'est chargé que si on ouvre un projet en ligne.
 
 ## La keynote
 

@@ -1,0 +1,24 @@
+# Supabase en local, pour les essais : npx supabase start
+# Le site publié utilise le projet hébergé, réglé dans src/config.ts.
+project_id = "best-retrospective"
+
+[api]
+port = 54321
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+site_url = "http://localhost:5173"
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+# Aucun service d'envoi d'e-mails : le compte marche tout de suite. À régler de même sur le projet hébergé.
+enable_confirmations = false
+
+[storage]
+file_size_limit = "5MiB"

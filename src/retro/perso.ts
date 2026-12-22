@@ -62,17 +62,22 @@ export async function openPhotos() {
   }
 }
 
+/** Un chemin de photo jamais utilisé, avec l'extension qui convient. */
+export function nomPhoto(name: string, blob: Blob): string {
+  const ext = blob.type === 'image/svg+xml' ? 'svg' : (/^image\/(png|webp|gif)$/.exec(blob.type)?.[1] ?? 'jpg');
+  return `photos/${name}-${Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
+}
+
 /** Garde une photo et rend son chemin, toujours nouveau. */
 export async function keepPhoto(name: string, blob: Blob): Promise<string> {
-  const ext = blob.type === 'image/svg+xml' ? 'svg' : (/^image\/(png|webp|gif)$/.exec(blob.type)?.[1] ?? 'jpg');
-  const path = `photos/${name}-${Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
+  const path = nomPhoto(name, blob);
   await photos('readwrite', (s) => s.put(blob, path)).catch(() => { throw new Error('ce navigateur refuse de garder la photo'); });
   localPhotos.set(path, URL.createObjectURL(blob));
   return path;
 }
 
 /** Applique `change` à l'adresse de chaque photo. */
-async function mapPhotos(raw: Obj, change: (src: string) => Promise<string>): Promise<Obj> {
+export async function mapPhotos(raw: Obj, change: (src: string) => Promise<string>): Promise<Obj> {
   const events = [];
   for (const e of Array.isArray(raw.evenements) ? (raw.evenements as unknown[]) : []) {
     if (!isObj(e) || !Array.isArray(e.photos)) { events.push(e); continue; }

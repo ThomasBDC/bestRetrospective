@@ -1,14 +1,18 @@
 import '@fontsource/jersey-15/400.css';
 import '../rpg/style.css';
 import './style.css';
-import { eventIds, formatDate, isObj, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
+import { eventIds, formatDate, innerCarte, isObj, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
 import { DECORS, type ElementCarte, type Evenement, type Retro } from '../../retro/types';
 import { DEFAULT_RETRO } from '../../config';
+import { EN_LIGNE, estProjet, PAGE_PROJETS } from '../../enligne/adresse';
+import { fusionner } from '../../enligne/fusion';
+import type { Version } from '../../enligne/projets';
 import { exportFile, importFile, keepPhoto, pickFile, readPerso, writePerso } from '../../retro/perso';
 import { keynote, type Keynote } from '../keynote';
 import keynoteCss from '../keynote/style.css?inline';
 import { chapitre } from '../keynote/plan';
 import type { Mount } from '../registry';
+import { demander } from './conflits';
 import { eventForm, shrink } from './evenement';
 import { texteForm } from './textes';
 import { createGround } from '../rpg/render/ground';
@@ -42,12 +46,17 @@ export const mount: Mount = (root, initial, menu) => {
   interface Doc { elements: ElementCarte[]; events: Obj[]; textes: Obj }
   const raw = JSON.parse(initial.source) as Obj, rawEvents = (raw.evenements ?? []) as Obj[], ids = eventIds(rawEvents);
   // En local, on écrit dans les fichiers du projet. Sur le site, tout reste dans le navigateur et repart en fichier.
-  const project = import.meta.env.DEV && initial.id !== PERSO;
+  // Un projet en ligne s'enregistre sur le serveur, à plusieurs.
+  const enLigne = EN_LIGNE && estProjet(initial.id), project = import.meta.env.DEV && initial.id !== PERSO && !enLigne;
+  const distant = enLigne ? import('../../enligne/projets') : null;
+  let version = 0;
+  void distant?.then((d) => { version ||= d.versionOuverte; });
   let docId = initial.id;
   const baseId = initial.id === PERSO ? readPerso()?.base ?? DEFAULT_RETRO : initial.id;
   const chrono = (list: Obj[]) => [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const TEXTES = ['titre', 'sousTitre', 'mois', 'chiffres'];
-  let textes: Obj = Object.fromEntries(TEXTES.filter((k) => k in raw).map((k) => [k, raw[k]]));
+  const lesTextes = (o: Obj): Obj => Object.fromEntries(TEXTES.filter((k) => k in o).map((k) => [k, o[k]]));
+  let textes = lesTextes(raw);
   /** retro.json avec d'autres textes. Un texte vidé disparaît du fichier. */
   const withTexts = (t: Obj): Obj => { const o = { ...raw, ...t }; for (const k of TEXTES) if (!(k in t)) delete o[k]; return o; };
   /** Les données du jeu pour une liste d'événements. */
@@ -110,7 +119,7 @@ export const mount: Mount = (root, initial, menu) => {
   let draftKept = true;
   const keepDraft = () => {
     try {
-      if (dirty()) localStorage.setItem(draftKey(), JSON.stringify({ basis: savedBasis, elements, events, textes }));
+      if (dirty()) localStorage.setItem(draftKey(), JSON.stringify({ basis: savedBasis, elements, events, textes, ...(enLigne ? { depart: saved, version } : {}) }));
       else localStorage.removeItem(draftKey());
       draftKept = true;
     } catch {
@@ -120,9 +129,11 @@ export const mount: Mount = (root, initial, menu) => {
   let savedBasis = basis;
   const restoreDraft = () => {
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey()) ?? 'null') as (Doc & { basis: string }) | null;
+      const d = JSON.parse(localStorage.getItem(draftKey()) ?? 'null') as (Doc & { basis: string; depart?: Doc; version?: number }) | null;
       if (!d) return false;
-      if (d.basis !== basis && !confirm("Un travail non enregistré existe, mais les fichiers ont changé depuis. Le reprendre quand même ? Sinon, il sera effacé.")) { localStorage.removeItem(draftKey()); return false; }
+      // En ligne, quelqu'un a pu enregistrer depuis : on repart de l'ancienne version, et l'enregistrement assemblera les deux.
+      const ancien = enLigne && d.basis !== basis && d.depart && d.version ? { depart: d.depart, version: d.version } : null;
+      if (d.basis !== basis && !ancien && !confirm("Un travail non enregistré existe, mais les fichiers ont changé depuis. Le reprendre quand même ? Sinon, il sera effacé.")) { localStorage.removeItem(draftKey()); return false; }
       const known = d.elements.filter((e) => ASSET.has(e.type));
       // Un brouillon d'avant ne contient pas les textes.
       const t = d.textes ?? textes;
@@ -130,6 +141,7 @@ export const mount: Mount = (root, initial, menu) => {
       past = [{ elements, events, textes }];
       setData(d.events, t);
       elements = known;
+      if (ancien) { saved = ancien.depart; version = ancien.version; savedBasis = d.basis; }
       return true;
     } catch (e) {
       console.warn('Brouillon illisible', e);
@@ -218,7 +230,8 @@ export const mount: Mount = (root, initial, menu) => {
       try {
         const name = slug(f.name.replace(/\.[^.]*$/, '')) || 'photo';
         // Dans un fichier à échanger, chaque photo pèse : on les réduit davantage.
-        done.push(project ? await put(`photos/${name}.jpg`, await shrink(f), 'image/jpeg') : await keepPhoto(name, await shrink(f, 1400)));
+        done.push(project ? await put(`photos/${name}.jpg`, await shrink(f), 'image/jpeg')
+          : distant ? await (await distant).ajouterPhoto(docId, name, await shrink(f, 1400)) : await keepPhoto(name, await shrink(f, 1400)));
       } catch (e) {
         console.warn(f.name, e);
         failed.push(e instanceof DOMException ? `${f.name} (format non reconnu)` : `${f.name} (${(e as Error).message})`);
@@ -367,7 +380,7 @@ export const mount: Mount = (root, initial, menu) => {
   /** Quitte l'éditeur pour un autre mode, ou l'accueil. Le travail en cours est enregistré avant, sinon on reste. */
   const leaveTo = async (href: string) => {
     flush();
-    if (dirty() && !(project ? await save() : keep())) return;
+    if (dirty() && !(project || enLigne ? await save() : keep())) return;
     const u = new URL(href, location.href);
     u.searchParams.set('retro', docId);
     location.href = u.href;
@@ -414,17 +427,18 @@ export const mount: Mount = (root, initial, menu) => {
   const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
   const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: () => void leaveTo(`?mode=${vue}`) });
+  const onlineB = el('button', { class: 'key', type: 'button', text: 'Mettre en ligne', title: 'Pour y travailler à plusieurs, avec un compte', onclick: () => { flush(); if (keep()) location.href = PAGE_PROJETS; } });
   const vues = ([['rpg', 'Aventure'], ['keynote', 'Keynote']] as const).map(([id, text]) => el('button', { type: 'button', class: 'ed-tab', 'data-vue': id, text, onclick: () => showVue(id) }));
   const bar = el('header', { class: 'ed-bar' },
     el('h1', { text: 'Éditeur' }), el('div', { class: 'ed-vues', role: 'group', 'aria-label': 'Ce que montre l\'éditeur' }, ...vues), status,
-    undoB, redoB, autoB, clearB, importB, project ? download : null, saveB, playB, menu);
+    undoB, redoB, autoB, clearB, enLigne ? null : importB, project || enLigne ? download : null, EN_LIGNE && !project && !enLigne ? onlineB : null, saveB, playB, menu);
 
   let message = '', messageTimer = 0;
   const say = (text: string) => { message = text; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message = ''; paintBar(); }, 6000); paintBar(); };
   const paintBar = () => {
     undoB.disabled = !past.length;
     redoB.disabled = !future.length;
-    status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : docId === PERSO ? 'Gardé dans ce navigateur' : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
+    status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : enLigne ? 'Enregistré en ligne' : docId === PERSO ? 'Gardé dans ce navigateur' : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
   };
   /** Envoie un fichier au serveur local et rend le chemin où il l'a rangé. */
   const put = async (file: string, body: string | Blob, type = 'application/json'): Promise<string> => {
@@ -461,8 +475,61 @@ export const mount: Mount = (root, initial, menu) => {
       return false;
     }
   };
+  /** Assemble le travail en cours et la version enregistrée par quelqu'un d'autre. Faux si la personne renonce. */
+  const assemble = async (v: Version): Promise<boolean> => {
+    const brut = JSON.parse(v.source) as Obj, list = (brut.evenements ?? []) as Obj[], listIds = eventIds(list);
+    await (await distant!).ouvrirPhotos(docId, brut);
+    flush();
+    const autre: Doc = { events: list.map((e, i) => ({ id: listIds[i], ...e })), textes: lesTextes(brut), elements: innerCarte(brut)?.filter((e) => ASSET.has(e.type)) ?? saved.elements };
+    let next = autre;
+    if (dirty()) {
+      const f = fusionner(saved, { elements, events, textes }, autre), choix = f.conflits.length ? await demander(view, f.conflits) : undefined;
+      if (choix === null) return false;
+      next = f.resultat(choix);
+    }
+    setData(next.events, next.textes);
+    elements = next.elements;
+    saved = autre;
+    source = v.source;
+    version = v.version;
+    hasCarte = true;
+    // Revenir avant l'assemblage effacerait les changements de l'autre : l'historique repart d'ici.
+    past = []; future = []; lastField = ''; selected = -1;
+    rebuild();
+    if (editing) openForm(editing, false); else if (place) openPlace(place, false);
+    return true;
+  };
+  const saveOnline = async (): Promise<boolean> => {
+    if (saving) return false;
+    saving = true;
+    let received = false, sentAny = false;
+    say('Enregistrement…');
+    try {
+      const d = await distant!;
+      for (;;) {
+        if (dirty()) {
+          const sent: Doc = { elements, events, textes }, text = writeRetro(content(sent, true)), v = await d.enregistrer(docId, text, version);
+          if (v) { version = v; source = text; saved = sent; hasCarte = sentAny = true; break; }
+        }
+        const autre = await d.lire(docId);
+        if (!autre) throw new Error("ce projet n'existe plus, ou ton compte n'y a plus accès");
+        if (autre.version === version) { if (dirty()) throw new Error('le serveur a refusé'); break; }
+        if (!(await assemble(autre))) { say("Pas enregistré : quelqu'un a changé la même chose. Enregistre de nouveau pour choisir."); return false; }
+        received = true;
+      }
+      say(received ? (sentAny ? "Enregistré, avec les changements faits par quelqu'un d'autre" : "Les changements faits par quelqu'un d'autre ont été ajoutés") : sentAny ? 'Enregistré en ligne' : 'Tout est déjà enregistré');
+      return true;
+    } catch (e) {
+      say(`Pas enregistré : ${(e as Error).message}.`);
+      return false;
+    } finally {
+      saving = false;
+      settle();
+    }
+  };
   const save = async (): Promise<boolean> => {
     flush();
+    if (enLigne) return saveOnline();
     if (!project) { const ok = keep(); if (ok) await giveFile(); return ok; }
     if (saving) return false;
     saving = true;
@@ -799,6 +866,8 @@ export const mount: Mount = (root, initial, menu) => {
   }, { passive: false });
 
   const onKey = (e: KeyboardEvent) => {
+    // Une question est ouverte : le clavier est à elle.
+    if (view.querySelector('dialog[open]')) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === 's') { e.preventDefault(); void save(); return; }
     const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');

@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter/opsz.css';
 import '@fontsource/jersey-15/400.css';
 import './style.css';
+import { EN_LIGNE, estPartage, estProjet, PAGE_PROJETS } from '../enligne/adresse';
 import { apercu } from '../modes/rpg/apercu';
 import { el } from '../modes/rpg/ui/dom';
 import { PERSO, RetroError } from '../retro/load';
@@ -34,9 +35,10 @@ export function mount(root: HTMLElement, retro: Retro): () => void {
       el('a', { class: 'ac-carte ac-keynote', href: to('keynote') }, el('span', { class: 'ac-annee', 'aria-hidden': 'true', text: String(retro.annee) }),
         el('div', {}, el('h2', { text: 'Keynote' }), el('p', { text: "Faire défiler l'année, ou la présenter en plein écran." })))),
     el('footer', {},
-      el('a', { href: to('editeur'), text: 'Modifier' }),
+      estPartage(retro.id) ? null : el('a', { href: to('editeur'), text: 'Modifier' }),
       el('button', { type: 'button', text: 'Importer un fichier', onclick: () => void importRetro() }),
-      retro.id === PERSO ? el('a', { href: './', text: 'Voir celle du site' }) : readPerso() ? el('a', { href: `?retro=${PERSO}`, text: 'Ouvrir la mienne' }) : null,
+      EN_LIGNE ? el('a', { href: PAGE_PROJETS, text: 'Mes projets en ligne' }) : null,
+      retro.id === PERSO || estProjet(retro.id) || estPartage(retro.id) ? el('a', { href: './', text: 'Voir celle du site' }) : readPerso() ? el('a', { href: `?retro=${PERSO}`, text: 'Ouvrir la mienne' }) : null,
       problem)));
   const stop = apercu(map, retro, matchMedia('(prefers-reduced-motion: reduce)').matches);
   return () => { stop(); root.replaceChildren(); };
