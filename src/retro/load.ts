@@ -165,6 +165,8 @@ export function parseRetro(id: string, raw: unknown, base = ''): Retro {
       console.warn(`${at}decor : « ${decor} » inconnu, remplacé par un tableau. Au choix : ${DECORS.join(', ')}`);
       decor = 'tableau';
     }
+    const { tempsFort } = e;
+    if (tempsFort !== undefined && typeof tempsFort !== 'boolean') errors.push(`${at}tempsFort : true ou false attendu`);
     const photos = list(e, 'photos', at).flatMap((p, j): Photo[] => {
       if (typeof p === 'string') return [{ src: url(p), legende: '' }];
       if (isObj(p)) return [{ src: url(text(p, 'src', `${at}photos[${j}].`, true)), legende: text(p, 'legende', `${at}photos[${j}].`) }];
@@ -179,7 +181,7 @@ export function parseRetro(id: string, raw: unknown, base = ''): Retro {
     return [{
       id: ids[i], date, dateFin, mois: Number(date.slice(5, 7)) - 1,
       titre: text(e, 'titre', at, true), texte: text(e, 'texte', at), lieu: text(e, 'lieu', at),
-      decor, photos, paroles,
+      decor, photos, paroles, ...(typeof tempsFort === 'boolean' ? { tempsFort } : {}),
     }];
   });
   evenements.sort((a, b) => a.date.localeCompare(b.date));

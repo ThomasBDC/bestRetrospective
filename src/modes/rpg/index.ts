@@ -353,6 +353,7 @@ export const mount: Mount = (root, retro) => {
     el('p', { class: 'help keyboard' , text: 'Flèches ou ZQSD pour marcher, Maj pour courir, Entrée pour regarder, C pour le carnet, molette pour zoomer.' }),
     el('p', { class: 'help touch', text: "Touche l'endroit où aller, ou utilise la croix. A pour regarder, pince pour zoomer." }),
     el('div', { class: 'title-tools' },
+      el('a', { class: 'key', href: `?mode=keynote&retro=${retro.id}`, text: 'Voir la keynote' }),
       el('a', { class: 'key', href: `?mode=editeur&retro=${retro.id}`, text: 'Modifier' }),
       el('button', { type: 'button', class: 'key', text: 'Importer un fichier', onclick: () => void importRetro() }),
       mine ? el('a', { class: 'key', href: './', text: 'Voir celle du site' }) : readPerso() ? el('a', { class: 'key', href: `?retro=${PERSO}`, text: 'Ouvrir la mienne' }) : null),

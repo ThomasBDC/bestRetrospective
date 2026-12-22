@@ -14,5 +14,6 @@ export interface Mode {
 
 export const MODES: Mode[] = [
   { id: 'rpg', nom: 'Aventure', load: () => import('./rpg') },
+  { id: 'keynote', nom: 'Keynote', load: () => import('./keynote') },
   { id: 'editeur', nom: 'Éditeur de carte', load: () => import('./editeur') },
 ];

@@ -24,6 +24,8 @@ export interface Evenement {
   lieu: string;
   /** Objet qui représente l'événement dans le décor (voir DECORS). */
   decor: Decor;
+  /** Dans la keynote : en grand (true), jamais en grand (false), ou au choix du site. */
+  tempsFort?: boolean;
   photos: Photo[];
   paroles: Parole[];
 }

@@ -77,6 +77,16 @@ Un événement sans objet sur la carte est placé tout seul, donc on peut en ajo
 
 Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins vers les événements se tracent tout seuls.
 
+## La keynote
+
+« Voir la keynote », sur l'écran titre (ou `?mode=keynote`), montre la même rétrospective comme une page de présentation : un grand écran par mois, un ou deux temps forts, puis les autres événements dans une grille, et les `chiffres` à la fin.
+
+- **Seul** : on fait défiler la page, ou on choisit un mois en haut.
+- **Devant du monde** : « Présenter » (ou F) passe en plein écran. Flèches, Espace, Entrée ou télécommande avancent d'un écran ; Échap sort.
+- **Choisir les temps forts** : `"tempsFort": true` sur un événement le met en grand, `false` le laisse toujours dans la grille. Dans l'éditeur, c'est le champ « Dans la keynote ». Dès qu'un mois a un temps fort choisi, seuls ceux-là sont en grand. Sinon, le site prend les événements qui ont des photos, des phrases ou une date précise.
+- Un événement qui couvre un mois entier (du 1er au dernier jour) s'affiche sans date.
+- Un `chiffre` de 9 caractères au plus devient une tuile ; plus long, il prend un écran entier ; si sa légende commence par « guillemets », c'est une citation.
+
 ## Mettre en ligne
 
 Le site est publié par GitHub Pages. Chaque envoi sur la branche `main` lance les tests, construit le site et le met en ligne (`.github/workflows/pages.yml`). Si un test échoue, la version en ligne ne change pas.
@@ -88,6 +98,10 @@ Tout ce qui se trouve dans `public/` est publié, y compris les photos qu'aucun 
 ## Ajouter un mode d'affichage
 
 Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, retro)` et rend une fonction de nettoyage. Il suffit de l'inscrire dans `src/modes/registry.ts` ; on l'ouvre avec `?mode=<id>`. Les données (`src/retro/`) sont communes à tous les modes.
+
+## La keynote (`src/modes/keynote/`)
+
+`plan.ts` choisit les temps forts et range les tuiles, sans dépendance au navigateur. `index.ts` construit la page et gère le défilement. Les couleurs de chaque mois sont en haut de `style.css`.
 
 ## Le jeu (`src/modes/rpg/`)
 

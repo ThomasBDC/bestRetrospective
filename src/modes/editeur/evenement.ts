@@ -74,6 +74,11 @@ export function eventForm(ctx: FormContext): HTMLElement {
   };
   paintThing();
 
+  const big = el('select', { onchange: () => ctx.patch({ tempsFort: big.value === '' ? '' : big.value === 'oui' }, 'tempsFort') },
+    el('option', { value: '', text: 'Automatique' }), el('option', { value: 'oui', text: 'En grand' }), el('option', { value: 'non', text: 'Dans la grille' }));
+  const fort = ctx.lu().tempsFort;
+  big.value = fort === undefined ? '' : fort ? 'oui' : 'non';
+
   // ——— Photos ———
   const photos = el('ul', { class: 'ed-photos' });
   const rawPhotos = () => (Array.isArray(ctx.brut().photos) ? (ctx.brut().photos as (string | Obj)[]) : []);
@@ -145,6 +150,7 @@ export function eventForm(ctx: FormContext): HTMLElement {
     line('lieu', 'Lieu'),
     field('Texte', story),
     field('Objet sur la carte', thing),
+    field('Dans la keynote', big),
     el('fieldset', {}, el('legend', { text: 'Photos' }), photos, files, add),
     ctx.personnages.length ? el('fieldset', {}, el('legend', { text: 'Ce que disent les personnages' }), words) : null,
     el('div', { class: 'ed-actions' }, el('button', { type: 'button', class: 'key', text: "Supprimer l'événement", onclick: () => ctx.supprimer() })));
