@@ -1,6 +1,7 @@
 import '@fontsource/jersey-15/400.css';
 import './style.css';
-import { formatDate } from '../../retro/load';
+import { formatDate, PERSO, RetroError } from '../../retro/load';
+import { importFile, pickFile, readPerso } from '../../retro/perso';
 import type { Evenement, Personnage } from '../../retro/types';
 import type { Mount } from '../registry';
 import { createAudio } from './audio';
@@ -329,6 +330,21 @@ export const mount: Mount = (root, retro) => {
     if (calm) started = true;
   };
   const start = el('button', { type: 'button', class: 'start', text: canResume ? 'Reprendre' : 'Commencer', onclick: begin });
+  const problem = el('p', { class: 'help', role: 'alert', hidden: true });
+  const importRetro = async () => {
+    const file = await pickFile();
+    if (!file) return;
+    problem.hidden = true;
+    try {
+      const got = await importFile(file);
+      if (got === 'importee') location.href = `?retro=${PERSO}`;
+      else if (got !== 'annule') throw new RetroError("Ce fichier ne contient qu'une carte. Ouvre « Modifier » pour l'importer.");
+    } catch (e) {
+      problem.textContent = e instanceof RetroError ? [e.message, ...e.details.slice(0, 3)].join(' ') : `Le fichier n'a pas pu être importé : ${(e as Error).message}.`;
+      problem.hidden = false;
+    }
+  };
+  const mine = retro.id === PERSO;
   const title = el('div', { class: 'title' },
     el('h1', {}, el('span', { text: retro.titre }), ' ', el('em', { text: String(retro.annee) })),
     retro.sousTitre ? el('p', { class: 'subtitle', text: retro.sousTitre }) : null,
@@ -336,8 +352,11 @@ export const mount: Mount = (root, retro) => {
     start,
     el('p', { class: 'help keyboard' , text: 'Flèches ou ZQSD pour marcher, Maj pour courir, Entrée pour regarder, C pour le carnet, molette pour zoomer.' }),
     el('p', { class: 'help touch', text: "Touche l'endroit où aller, ou utilise la croix. A pour regarder, pince pour zoomer." }),
-    // Visible seulement en local, pas sur le site publié.
-    import.meta.env.DEV ? el('a', { class: 'key edit-link', href: `?mode=editeur&retro=${retro.id}`, text: 'Modifier la carte' }) : null);
+    el('div', { class: 'title-tools' },
+      el('a', { class: 'key', href: `?mode=editeur&retro=${retro.id}`, text: 'Modifier' }),
+      el('button', { type: 'button', class: 'key', text: 'Importer un fichier', onclick: () => void importRetro() }),
+      mine ? el('a', { class: 'key', href: './', text: 'Voir celle du site' }) : readPerso() ? el('a', { class: 'key', href: `?retro=${PERSO}`, text: 'Ouvrir la mienne' }) : null),
+    problem);
   game.append(title);
   start.focus({ preventScroll: true });
 

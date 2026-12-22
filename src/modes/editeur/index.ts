@@ -1,8 +1,10 @@
 import '@fontsource/jersey-15/400.css';
 import '../rpg/style.css';
 import './style.css';
-import { eventIds, formatDate, parseCarte, parseRetro, retroBase, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
+import { eventIds, formatDate, parseCarte, parseRetro, PERSO, retroFolder, RetroError, slug, writeCarte, writeRetro, type Obj } from '../../retro/load';
 import { DECORS, type ElementCarte, type Evenement, type Retro } from '../../retro/types';
+import { DEFAULT_RETRO } from '../../config';
+import { exportFile, importFile, keepPhoto, pickFile, readPerso, writePerso } from '../../retro/perso';
 import type { Mount } from '../registry';
 import { eventForm, shrink } from './evenement';
 import { createGround } from '../rpg/render/ground';
@@ -30,9 +32,13 @@ export const mount: Mount = (root, initial) => {
   // Chaque modification crée de nouvelles listes : l'historique garde les anciennes.
   interface Doc { elements: ElementCarte[]; events: Obj[] }
   const raw = JSON.parse(initial.source) as Obj, rawEvents = (raw.evenements ?? []) as Obj[], ids = eventIds(rawEvents);
+  // En local, on écrit dans les fichiers du projet. Sur le site, tout reste dans le navigateur et repart en fichier.
+  const project = import.meta.env.DEV && initial.id !== PERSO;
+  let docId = initial.id;
+  const baseId = initial.id === PERSO ? readPerso()?.base ?? DEFAULT_RETRO : initial.id;
   const chrono = (list: Obj[]) => [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   /** Les données du jeu pour une liste d'événements. */
-  const read = (list: Obj[]): Retro => ({ ...parseRetro(initial.id, { ...raw, evenements: list }, retroBase(initial.id)), carte: initial.carte, personnages: initial.personnages });
+  const read = (list: Obj[]): Retro => ({ ...parseRetro(initial.id, { ...raw, evenements: list }, retroFolder(baseId)), carte: initial.carte, personnages: initial.personnages });
   // Un id écrit noir sur blanc : changer la date ou le titre ne défait plus le lien avec la carte.
   let events: Obj[] = rawEvents.map((e, i) => ({ id: ids[i], ...e }));
   let retro = read(events), eventById = new Map(retro.evenements.map((e) => [e.id, e]));
@@ -81,12 +87,12 @@ export const mount: Mount = (root, initial) => {
   const undo = () => travel(past, future), redo = () => travel(future, past);
 
   // Brouillon : le travail non enregistré survit à un rechargement ou à une fermeture.
-  const draftKey = `brouillon:${initial.id}`, basis = `${initial.source}\n${JSON.stringify(initial.carte)}`;
+  const draftKey = () => `brouillon:${docId}`, basis = `${initial.source}\n${JSON.stringify(initial.carte)}`;
   let draftKept = true;
   const keepDraft = () => {
     try {
-      if (dirty()) localStorage.setItem(draftKey, JSON.stringify({ basis: savedBasis, elements, events }));
-      else localStorage.removeItem(draftKey);
+      if (dirty()) localStorage.setItem(draftKey(), JSON.stringify({ basis: savedBasis, elements, events }));
+      else localStorage.removeItem(draftKey());
       draftKept = true;
     } catch {
       draftKept = false;
@@ -95,9 +101,9 @@ export const mount: Mount = (root, initial) => {
   let savedBasis = basis;
   const restoreDraft = () => {
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey) ?? 'null') as (Doc & { basis: string }) | null;
+      const d = JSON.parse(localStorage.getItem(draftKey()) ?? 'null') as (Doc & { basis: string }) | null;
       if (!d) return false;
-      if (d.basis !== basis && !confirm("Un travail non enregistré existe, mais les fichiers ont changé depuis. Le reprendre quand même ? Sinon, il sera effacé.")) { localStorage.removeItem(draftKey); return false; }
+      if (d.basis !== basis && !confirm("Un travail non enregistré existe, mais les fichiers ont changé depuis. Le reprendre quand même ? Sinon, il sera effacé.")) { localStorage.removeItem(draftKey()); return false; }
       const known = d.elements.filter((e) => ASSET.has(e.type));
       read(d.events);
       past = [{ elements, events }];
@@ -189,7 +195,9 @@ export const mount: Mount = (root, initial) => {
     for (const [i, f] of files.entries()) {
       progress(files.length > 1 ? `Envoi ${i + 1} sur ${files.length}…` : 'Envoi…');
       try {
-        done.push(await put(`photos/${slug(f.name.replace(/\.[^.]*$/, '')) || 'photo'}.jpg`, await shrink(f), 'image/jpeg'));
+        const name = slug(f.name.replace(/\.[^.]*$/, '')) || 'photo';
+        // Dans un fichier à échanger, chaque photo pèse : on les réduit davantage.
+        done.push(project ? await put(`photos/${name}.jpg`, await shrink(f), 'image/jpeg') : await keepPhoto(name, await shrink(f, 1400)));
       } catch (e) {
         console.warn(f.name, e);
         failed.push(e instanceof DOMException ? `${f.name} (format non reconnu)` : `${f.name} (${(e as Error).message})`);
@@ -215,7 +223,7 @@ export const mount: Mount = (root, initial) => {
       objet: () => { const e = elements[holderOf(id)]; return e ? ASSET.get(e.type)! : null; },
       patch: (change, field) => patchEvent(id, change, field),
       setObjet: (type) => setObject(id, type),
-      envoyer: import.meta.env.DEV ? sendPhotos : undefined,
+      envoyer: sendPhotos,
       dire: say,
       supprimer: () => removeEvent(id),
       fermer: () => { flush(); closeForm(); agenda.querySelector<HTMLElement>(`[data-edit="${CSS.escape(id)}"]`)?.focus(); },
@@ -242,31 +250,53 @@ export const mount: Mount = (root, initial) => {
   const redoB = el('button', { class: 'key', type: 'button', text: 'Rétablir', title: 'Ctrl+Y', onclick: () => redo() });
   const autoB = el('button', { class: 'key', type: 'button', text: "Carte d'origine", title: 'Remet tout comme le jeu le place tout seul', onclick: () => commit(toCarte(buildWorld({ ...retro, carte: null }), retro)) });
   const clearB = el('button', { class: 'key', type: 'button', text: 'Tout vider', title: "Ne garde que les panneaux et l'horloge", onclick: () => commit(elements.filter((e) => ASSET.get(e.type)?.fixe)) });
-  const playHref = () => { const u = new URL(location.href); u.searchParams.set('mode', 'rpg'); return u.href; };
+  const playHref = () => { const u = new URL(location.href); u.searchParams.set('mode', 'rpg'); u.searchParams.set('retro', docId); return u.href; };
   const give = (name: string, body: string) => {
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     el('a', { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const fullRetro = () => writeRetro({ ...raw, evenements: chrono(events) });
-  const download = el('button', { class: 'key', type: 'button', text: 'Télécharger', title: `À ranger dans public/retros/${initial.id}/`, onclick: () => {
+  /** Le contenu de retro.json. `carte` : avec la carte dedans, pour un fichier qui se suffit à lui-même. */
+  const content = (doc: Doc, carte: boolean): Obj => {
+    const o: Obj = { ...raw, evenements: chrono(doc.events), carte: doc.elements };
+    if (!carte) delete o.carte;
+    return o;
+  };
+  /** Donne à la personne un fichier unique : événements, carte et photos. */
+  const giveFile = async () => {
+    const { text, absentes } = await exportFile(content({ elements, events }, true), baseId), name = `${slug(retro.titre) || 'retrospective'}-${retro.annee}.json`;
+    give(name, text);
+    say(absentes.length ? `${name} téléchargé, mais sans ${absentes.length > 1 ? `${absentes.length} photos introuvables` : 'une photo introuvable'} : ${absentes.join(', ')}` : `${name} téléchargé. Garde-le : il contient tout, photos comprises.`);
+  };
+  const importHere = async () => {
     flush();
-    give('carte.json', writeCarte(elements));
-    give('retro.json', fullRetro());
-    say(`carte.json et retro.json téléchargés : à ranger dans public/retros/${initial.id}/`);
-  } });
+    const file = await pickFile();
+    if (!file) return;
+    try {
+      const got = await importFile(file);
+      if (got === 'annule') return;
+      if (got === 'importee') { left = true; location.href = `?mode=editeur&retro=${PERSO}`; return; }
+      commit(got.carte.filter((e) => ASSET.has(e.type)).map((e) => (e.evenement && !eventById.has(e.evenement) ? without({ ...e, evenement: undefined }) : e)));
+      say('Carte importée. « Annuler » revient à la précédente.');
+    } catch (e) {
+      say(e instanceof RetroError ? [e.message, ...e.details.slice(0, 3)].join(' ') : `Pas importé : ${(e as Error).message}.`);
+    }
+  };
+  let left = false;
+  const download = el('button', { class: 'key', type: 'button', text: 'Télécharger', title: 'Un seul fichier avec la carte, les événements et les photos', onclick: () => { flush(); void giveFile(); } });
+  const importB = el('button', { class: 'key', type: 'button', text: 'Importer', title: 'Ouvrir un fichier enregistré depuis le site, ou une carte seule', onclick: () => void importHere() });
   const saveB = el('button', { class: 'key next', type: 'button', text: 'Enregistrer', title: 'Ctrl+S', onclick: () => void save() });
-  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: async () => { flush(); if (!import.meta.env.DEV || !dirty() || await save()) location.href = playHref(); } });
+  const playB = el('button', { class: 'key', type: 'button', text: 'Jouer', onclick: async () => { flush(); if (!dirty() || (project ? await save() : keep())) location.href = playHref(); } });
   const bar = el('header', { class: 'ed-bar' },
     el('h1', { text: 'Éditeur de carte' }), status,
-    undoB, redoB, autoB, clearB, download, import.meta.env.DEV ? saveB : null, playB);
+    undoB, redoB, autoB, clearB, importB, project ? download : null, saveB, playB);
 
   let message = '', messageTimer = 0;
   const say = (text: string) => { message = text; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message = ''; paintBar(); }, 6000); paintBar(); };
   const paintBar = () => {
     undoB.disabled = !past.length;
     redoB.disabled = !future.length;
-    status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
+    status.textContent = message || (dirty() ? (draftKept ? 'Pas encore enregistré, brouillon gardé' : 'Modifications non enregistrées') : docId === PERSO ? 'Gardé dans ce navigateur' : hasCarte ? 'Tout est enregistré' : 'Carte automatique');
   };
   /** Envoie un fichier au serveur local et rend le chemin où il l'a rangé. */
   const put = async (file: string, body: string | Blob, type = 'application/json'): Promise<string> => {
@@ -276,27 +306,58 @@ export const mount: Mount = (root, initial) => {
     return text;
   };
   let saving = false;
+  const settle = () => {
+    savedBasis = `${source}\n${JSON.stringify(hasCarte ? parseCarte({ elements: saved.elements }) : null)}`;
+    keepDraft();
+    paintBar();
+  };
+  /** Garde le travail dans ce navigateur. Partie de celle du site, elle devient la rétrospective de la personne. */
+  const keep = (): boolean => {
+    if (docId !== PERSO && readPerso() && !confirm('Une autre rétrospective est déjà ouverte dans ce navigateur. La remplacer par celle-ci ?')) return false;
+    try {
+      const text = writeRetro(content({ elements, events }, true));
+      writePerso(text, baseId);
+      source = text;
+      saved = { elements, events };
+      hasCarte = true;
+      if (docId !== PERSO) {
+        localStorage.removeItem(draftKey());
+        localStorage.removeItem(`retro:${PERSO}`);
+        docId = PERSO;
+        history.replaceState(null, '', `?mode=editeur&retro=${PERSO}`);
+      }
+      settle();
+      return true;
+    } catch (e) {
+      say(`Pas enregistré : ${(e as Error).message}.`);
+      return false;
+    }
+  };
   const save = async (): Promise<boolean> => {
     flush();
+    if (!project) { const ok = keep(); if (ok) await giveFile(); return ok; }
     if (saving) return false;
     saving = true;
     const sent: Doc = { elements, events }, done: string[] = [];
     try {
-      if (sent.events !== saved.events) {
+      const inside = 'carte' in raw;
+      if (sent.events !== saved.events || inside) {
         // Modifié à la main entre-temps ? On n'écrase pas.
-        const now = await fetch(`${retroBase(initial.id)}retro.json`, { cache: 'no-store' }).then((r) => r.text()).catch(() => source);
+        const now = await fetch(`${retroFolder(initial.id)}retro.json`, { cache: 'no-store' }).then((r) => r.text()).catch(() => source);
         if (now !== source) throw new Error("retro.json a été modifié en dehors de l'éditeur. Recharge la page pour voir ses changements");
-        const text = fullRetro();
+        const text = writeRetro(content(sent, false));
         await put('retro.json', text);
         source = text;
         saved = { ...saved, events: sent.events };
         done.push('retro.json');
       }
+      // Une carte écrite dans retro.json passe désormais dans son propre fichier.
       // Sans carte à soi et sans rien avoir déplacé, le jeu continue de tout placer lui-même.
-      if (sent.elements !== saved.elements || (!hasCarte && !done.length)) {
+      if (sent.elements !== saved.elements || inside || (!hasCarte && !done.length)) {
         await put('carte.json', writeCarte(sent.elements));
         saved = { ...saved, elements: sent.elements };
         hasCarte = true;
+        delete raw.carte;
         done.push('carte.json');
       }
       say(done.length ? `Enregistré : ${done.join(' et ')}` : 'Tout est déjà enregistré');
@@ -306,9 +367,7 @@ export const mount: Mount = (root, initial) => {
       return false;
     } finally {
       saving = false;
-      savedBasis = `${source}\n${JSON.stringify(hasCarte ? parseCarte({ elements: saved.elements }) : null)}`;
-      keepDraft();
-      paintBar();
+      settle();
     }
   };
 
@@ -584,7 +643,7 @@ export const mount: Mount = (root, initial) => {
 
   const onKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (mod && k === 's') { e.preventDefault(); if (import.meta.env.DEV) void save(); else download.click(); return; }
+    if (mod && k === 's') { e.preventDefault(); void save(); return; }
     const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
     if (typing && e.key === 'Escape') { flush(); return; }
     // Dans un champ, Ctrl+Z et Suppr corrigent le texte.
@@ -601,7 +660,7 @@ export const mount: Mount = (root, initial) => {
     if (!s) { camX += step[0] * 48; camY += step[1] * 48; clampCam(); }
     else if (canPlace(ASSET.get(s.type)!, s.x + step[0], s.y + step[1], selected)) edit(selected, { x: s.x + step[0], y: s.y + step[1] });
   };
-  const onLeave = (e: BeforeUnloadEvent) => { flush(); if (dirty() && !draftKept) e.preventDefault(); };
+  const onLeave = (e: BeforeUnloadEvent) => { if (left) return; flush(); if (dirty() && !draftKept) e.preventDefault(); };
   addEventListener('keydown', onKey);
   addEventListener('beforeunload', onLeave);
 

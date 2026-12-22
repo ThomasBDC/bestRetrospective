@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventIds, formatDate, parseRetro, RetroError, writeRetro } from '../src/retro/load';
+import { eventIds, formatDate, innerCarte, parseRetro, RetroError, writeRetro } from '../src/retro/load';
 
 const base = { titre: 'Test', annee: 2026 };
 
@@ -47,6 +47,12 @@ describe('lecture de retro.json', () => {
 }
 `;
     expect(writeRetro(JSON.parse(text))).toBe(text);
+  });
+
+  it('garde la carte écrite dans retro.json', () => {
+    const carte = [{ type: 'maison', x: 11, y: 6, v: 5, evenement: 'a' }, { type: 'sign', x: 2, y: 9, v: 0, mois: 1 }];
+    expect(innerCarte(JSON.parse(writeRetro({ ...base, evenements: [], carte })))).toEqual(carte);
+    expect(innerCarte(base)).toBeNull();
   });
 
   it('donne à chaque événement un repère stable et unique', () => {

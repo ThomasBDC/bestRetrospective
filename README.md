@@ -49,11 +49,7 @@ Une erreur dans le fichier s'affiche à l'ouverture, avec la liste de tout ce qu
 
 ## Construire la carte et modifier les événements
 
-Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir :
-
-```
-npm run dev      # puis « Modifier la carte » sur l'écran titre, ou ?mode=editeur
-```
+Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir, clique sur « Modifier » sur l'écran titre (ou ouvre `?mode=editeur`). Cela marche sur le site comme en local.
 
 - **Poser** : glisser un objet de la palette sur la carte, ou cliquer dessus puis cliquer sur la carte autant de fois qu'on veut (Échap pour arrêter).
 - **Déplacer** : glisser l'objet, ou les flèches du clavier. Glisser le sol déplace la vue, la molette zoome.
@@ -61,7 +57,19 @@ npm run dev      # puis « Modifier la carte » sur l'écran titre, ou ?mode=edi
 - **Modifier un événement** : le crayon à côté de son nom, dans la liste de droite. Titre, dates, lieu, texte, objet, photos et phrases des personnages. « Ajouter » en crée un nouveau, dans le mois affiché.
 - **Retirer** : Suppr. **Annuler / rétablir** : Ctrl+Z / Ctrl+Y. **Enregistrer** : Ctrl+S.
 
-« Enregistrer » écrit `carte.json` et `retro.json` dans `public/retros/<nom>/`, seulement ceux qui ont changé. Les photos ajoutées vont tout de suite dans `photos/`, réduites à 1800 px et sans leurs données cachées (lieu, appareil). Cela ne marche qu'en local : sur le site publié, l'éditeur propose seulement de télécharger les deux fichiers. Supprimer `carte.json` rend la carte automatique.
+**Sur le site**, il n'y a ni compte ni serveur : chacun travaille sur son propre fichier.
+
+1. « Importer » ouvre un fichier enregistré plus tôt. Sinon, on part de la rétrospective affichée.
+2. « Enregistrer » télécharge **un seul fichier** qui contient tout : événements, carte et photos. Il faut le garder.
+3. Pour la montrer, il suffit d'envoyer ce fichier : on l'importe depuis l'écran titre du site.
+
+La rétrospective importée reste aussi dans le navigateur (`?retro=importee`), et rien n'est envoyé sur Internet. Elle ne change pas ce que voient les autres visiteurs.
+
+Pour publier un de ces fichiers sur le site, le ranger dans `public/retros/<nom>/retro.json` et supprimer l'ancien `carte.json`.
+
+**En local** (`npm run dev`), « Enregistrer » écrit directement `retro.json` et `carte.json` dans `public/retros/<nom>/`, seulement ceux qui ont changé. Les photos ajoutées vont tout de suite dans `photos/`. Supprimer `carte.json` rend la carte automatique.
+
+Dans les deux cas, les photos sont réduites et perdent leurs données cachées (lieu, appareil).
 
 Tant que ce n'est pas enregistré, un brouillon reste dans le navigateur et revient à la prochaine ouverture.
 

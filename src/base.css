@@ -4,4 +4,5 @@ body { background: #1f2a44; color: #fff; font-family: system-ui, sans-serif; ove
 .boot { display: grid; place-items: center; height: 100%; margin: 0; }
 .boot-error { max-width: 44rem; margin: 0 auto; padding: 4rem 1.5rem; }
 .boot-error h1 { font-size: 1.5rem; }
+.boot-error a { color: #ffd24a; }
 .boot-error li { margin: .4rem 0; line-height: 1.5; }

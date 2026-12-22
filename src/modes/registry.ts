@@ -14,6 +14,5 @@ export interface Mode {
 
 export const MODES: Mode[] = [
   { id: 'rpg', nom: 'Aventure', load: () => import('./rpg') },
-  // Outil de préparation, pas un mode pour les visiteurs : on l'ouvre avec ?mode=editeur.
   { id: 'editeur', nom: 'Éditeur de carte', load: () => import('./editeur') },
 ];

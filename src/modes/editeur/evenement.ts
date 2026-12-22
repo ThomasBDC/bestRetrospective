@@ -14,8 +14,8 @@ export interface FormContext {
   /** Applique une modification. `champ` regroupe les retouches successives d'un même champ en une seule annulation. */
   patch(change: Obj, champ?: string): void;
   setObjet(type: string): void;
-  /** Envoie des photos et rend leurs chemins. Absent quand le site ne peut rien enregistrer. */
-  envoyer?: (files: File[], progress: (text: string) => void) => Promise<string[]>;
+  /** Range des photos et rend leurs chemins. */
+  envoyer(files: File[], progress: (text: string) => void): Promise<string[]>;
   dire(text: string): void;
   supprimer(): void;
   fermer(): void;
@@ -98,7 +98,7 @@ export function eventForm(ctx: FormContext): HTMLElement {
   files.addEventListener('change', async () => {
     const chosen = [...(files.files ?? [])];
     files.value = '';
-    if (!chosen.length || !ctx.envoyer) return;
+    if (!chosen.length) return;
     add.disabled = true;
     const paths = await ctx.envoyer(chosen, (t) => { add.textContent = t; });
     add.disabled = false;
@@ -145,7 +145,7 @@ export function eventForm(ctx: FormContext): HTMLElement {
     line('lieu', 'Lieu'),
     field('Texte', story),
     field('Objet sur la carte', thing),
-    el('fieldset', {}, el('legend', { text: 'Photos' }), photos, files, ctx.envoyer ? add : el('p', { text: "L'ajout de photos ne marche qu'en local, avec npm run dev." })),
+    el('fieldset', {}, el('legend', { text: 'Photos' }), photos, files, add),
     ctx.personnages.length ? el('fieldset', {}, el('legend', { text: 'Ce que disent les personnages' }), words) : null,
     el('div', { class: 'ed-actions' }, el('button', { type: 'button', class: 'key', text: "Supprimer l'événement", onclick: () => ctx.supprimer() })));
 }

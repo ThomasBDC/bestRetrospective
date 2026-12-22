@@ -10,11 +10,15 @@ export class RetroError extends Error {
   }
 }
 
-export const retroBase = (id: string) => `${import.meta.env.BASE_URL}retros/${id}/`;
+/** Nom réservé : la rétrospective importée dans ce navigateur (voir perso.ts). */
+export const PERSO = 'importee';
+/** Photos gardées dans le navigateur, par chemin : elles passent avant celles du site. */
+export const localPhotos = new Map<string, string>();
+export const retroFolder = (id: string) => `${import.meta.env.BASE_URL}retros/${id}/`;
 
 export async function loadRetro(id: string): Promise<Retro> {
   if (!/^[\w-]+$/.test(id)) throw new RetroError(`Nom de rétrospective invalide : « ${id} ».`);
-  const base = retroBase(id);
+  const base = retroFolder(id);
   const missing = new RetroError(`Rétrospective « ${id} » introuvable.`, [`Fichier attendu : public/retros/${id}/retro.json`]);
   const [res, carte] = await Promise.all([fetch(`${base}retro.json`, { cache: 'no-cache' }), loadCarte(`${base}carte.json`)]);
   if (!res.ok) throw missing;
@@ -27,8 +31,12 @@ export async function loadRetro(id: string): Promise<Retro> {
   } catch (e) {
     throw new RetroError(`Le fichier retro.json de « ${id} » n'est pas du JSON valide.`, [(e as Error).message]);
   }
-  return { ...parseRetro(id, raw, base), carte, source: body };
+  // La carte peut aussi être dans retro.json : c'est le cas des fichiers enregistrés depuis le site.
+  return { ...parseRetro(id, raw, base), carte: innerCarte(raw) ?? carte, source: body };
 }
+
+/** La carte écrite dans une rétrospective complète, sous la clé « carte ». */
+export const innerCarte = (raw: unknown) => (isObj(raw) ? parseCarte({ elements: raw.carte }) : null);
 
 /** La carte est facultative : absente ou illisible, le jeu place tout lui-même. */
 async function loadCarte(url: string): Promise<ElementCarte[] | null> {
@@ -94,7 +102,7 @@ export function eventIds(events: unknown[]): string[] {
 }
 
 export type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Vérifie et complète les données brutes. Rassemble toutes les erreurs avant d'échouer. */
 export function parseRetro(id: string, raw: unknown, base = ''): Retro {
@@ -115,7 +123,7 @@ export function parseRetro(id: string, raw: unknown, base = ''): Retro {
     errors.push(`${where}${key} : liste attendue`);
     return [];
   };
-  const url = (src: string) => (/^(https?:|data:|\/)/.test(src) ? src : base + src);
+  const url = (src: string) => localPhotos.get(src) ?? (/^(https?:|data:|\/)/.test(src) ? src : base + src);
 
   const annee = Number(raw.annee);
   if (!Number.isInteger(annee)) errors.push('annee : nombre attendu, par exemple 2026');
