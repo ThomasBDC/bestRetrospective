@@ -5,9 +5,10 @@ import type { Evenement, Personnage } from '../../retro/types';
 import type { Mount } from '../registry';
 import { createAudio } from './audio';
 import { createInput } from './input';
-import { paintGround } from './render/ground';
+import { createGround } from './render/ground';
 import { buildCharacter, DEFAULT_HEROES, type CharSprites, type Dir } from './render/people';
-import { createSprites, type Sprite } from './render/sprites';
+import { createThumbs, layOut, type Item } from './render/scene';
+import { createSprites } from './render/sprites';
 import { createFireworks, createWeather } from './render/weather';
 import { el } from './ui/dom';
 import { openNotebook } from './ui/notebook';
@@ -38,34 +39,9 @@ export const mount: Mount = (root, retro) => {
   };
 
   // ——— Éléments dessinés, triés du fond vers l'avant ———
-  interface Item { thing: Thing; sprite: Sprite | null; look: CharSprites | null; x: number; y: number; w: number; h: number; base: number; thumb?: HTMLCanvasElement }
-  const items: Item[] = world.things.map((thing) => {
-    if (thing.kind === 'npc') {
-      const who = retro.personnages.find((p) => p.id === retro.evenements[thing.event!].paroles[thing.parole!].qui)!;
-      return { thing, sprite: null, look: looks.get(who)!, x: thing.x * TILE, y: thing.y * TILE - 6, w: 16, h: 22, base: (thing.y + 1) * TILE };
-    }
-    const sprite = spriteFor(thing), { width: w, height: h } = sprite.frames[0];
-    return { thing, sprite, look: null, w, h, base: (thing.y + thing.h) * TILE, x: Math.round(thing.x * TILE + (thing.w * TILE - w) / 2), y: (thing.y + thing.h) * TILE - h + 1 };
-  }).sort((a, b) => a.base - b.base);
-  // Les tableaux montrent leur vraie photo, en tout petit.
-  for (const it of items) {
-    if (it.thing.kind !== 'tableau') continue;
-    const photo = retro.evenements[it.thing.event!].photos[0];
-    if (!photo) continue;
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = 26; c.height = 18;
-      const s = Math.max(26 / img.naturalWidth, 18 / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
-      const g = c.getContext('2d')!;
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(img, (26 - w) / 2, (18 - h) / 2, w, h);
-      it.thumb = c;
-    };
-    img.src = photo.src;
-  }
-
-  const ground = paintGround(world);
+  const items = layOut(world, retro, spriteFor, looks), thumb = createThumbs();
+  const { canvas: ground, update } = createGround();
+  update(world);
   const overview = document.createElement('canvas');
   overview.width = PW / 2; overview.height = PH / 2;
   {
@@ -359,7 +335,9 @@ export const mount: Mount = (root, retro) => {
     el('div', { class: 'heroes', role: 'group', 'aria-label': 'Choisis ton personnage' }, ...portraits),
     start,
     el('p', { class: 'help keyboard' , text: 'Flèches ou ZQSD pour marcher, Maj pour courir, Entrée pour regarder, C pour le carnet, molette pour zoomer.' }),
-    el('p', { class: 'help touch', text: "Touche l'endroit où aller, ou utilise la croix. A pour regarder, pince pour zoomer." }));
+    el('p', { class: 'help touch', text: "Touche l'endroit où aller, ou utilise la croix. A pour regarder, pince pour zoomer." }),
+    // Visible seulement en local, pas sur le site publié.
+    import.meta.env.DEV ? el('a', { class: 'key edit-link', href: `?mode=editeur&retro=${retro.id}`, text: 'Modifier la carte' }) : null);
   game.append(title);
   start.focus({ preventScroll: true });
 
@@ -533,7 +511,8 @@ export const mount: Mount = (root, retro) => {
       }
       const s = it.sprite!;
       ctx.drawImage(s.frames[s.fps && !calm ? Math.floor(clock * s.fps) % s.frames.length : 0], it.x, it.y);
-      if (it.thumb) ctx.drawImage(it.thumb, it.x + 5, it.y + 6);
+      const photo = it.photo && thumb(it.photo);
+      if (photo) ctx.drawImage(photo, it.x + 5, it.y + 6);
       if (s.glow) glows.push(it);
       if (it.thing.role === 'event' && !found.has(retro.evenements[it.thing.event!].id)) markers.push(it);
     }

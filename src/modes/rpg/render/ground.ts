@@ -40,8 +40,14 @@ const LAYERS: { id: number; has: (m: number, nearSea: boolean) => boolean }[] = 
   { id: Mat.Cliff, has: (m) => m === Mat.Cliff || m === Mat.Stairs || m === Mat.Fall },
 ];
 
-export function paintGround(world: World): HTMLCanvasElement {
-  const { mat } = world;
+export interface Ground {
+  canvas: HTMLCanvasElement;
+  /** Repeint seulement ce qui a changé. */
+  update(world: World): void;
+}
+
+export function createGround(): Ground {
+  let mat = new Uint8Array(W * H).fill(255), masks: Uint8Array[] = [];
   const fine = noiseField(3, 4), mid = noiseField(5, 16), big = noiseField(11, 32);
   const id = new Uint8Array(PW * PH);
 
@@ -51,13 +57,13 @@ export function paintGround(world: World): HTMLCanvasElement {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (tileMat(x + i, y + j) === Mat.Sand) return true;
     return false;
   };
-  const masks = LAYERS.map((l) => {
+  const readMasks = () => LAYERS.map((l) => {
     const f = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[y * W + x] = l.has(mat[y * W + x], l.id === Mat.Sand && nearSand(x, y)) ? 1 : 0;
     return f;
   });
   const val = (f: Uint8Array, x: number, y: number) => f[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
-  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+  const classify = (x0: number, y0: number, x1: number, y1: number) => { for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
     const own = tileMat(tx, ty);
     const sharp = own === Mat.Deck || own === Mat.Stairs || own === Mat.Fall;
     // Couches présentes autour de cette tuile, et si leur masque est uniforme.
@@ -84,7 +90,7 @@ export function paintGround(world: World): HTMLCanvasElement {
       }
       id[py * PW + px] = m;
     }
-  }
+  } };
 
   // 2. Couleur : la saison glisse d'un mois à l'autre par plaques, et la neige fond de janvier à mars.
   const out = new Uint32Array(PW * PH);
@@ -107,7 +113,7 @@ export function paintGround(world: World): HTMLCanvasElement {
     return tileMat(a, ty) === Mat.Water && tileMat(b, ty) === Mat.Water;
   };
   const at = (x: number, y: number) => (y < 0 || x < 0 || x >= PW || y >= PH ? Mat.Ground : id[y * PW + x]);
-  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+  const colour = (x0: number, y0: number, x1: number, y1: number) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const i = y * PW + x, m = id[i], n = mid(x, y), g = fine(x * 3, y * 3);
     let c: number;
     if (m === Mat.Ground) {
@@ -156,15 +162,16 @@ export function paintGround(world: World): HTMLCanvasElement {
       if (at(x - 1, y) !== m || at(x + 1, y) !== m) c = C.crack;
     }
     out[i] = c;
-  }
+  } };
 
   const canvas = document.createElement('canvas');
   canvas.width = PW; canvas.height = PH;
   const ctx = canvas.getContext('2d')!;
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(out.buffer), PW, PH), 0, 0);
+  const image = new ImageData(new Uint8ClampedArray(out.buffer), PW, PH);
 
   // 3. Brins d'herbe, fleurs et coquillages.
-  for (const d of world.decals) {
+  const decorate = (world: World, x0: number, y0: number, x1: number, y1: number) => { for (const d of world.decals) {
+    if (d.x < x0 - 8 || d.y < y0 - 8 || d.x > x1 || d.y > y1) continue;
     if (id[(d.y + 3) * PW + d.x + 2] !== (d.kind === 'shell' ? Mat.Sand : Mat.Ground)) continue;
     const z = seasonAt(d.x, d.y), s = SEASONS[z], snowy = snowAt(d.x + 2, d.y + 2);
     const dot = (x: number, y: number, c: string, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(d.x + x, d.y + y, w, h); };
@@ -176,8 +183,34 @@ export function paintGround(world: World): HTMLCanvasElement {
       const f = s.f[d.variant % s.f.length];
       dot(1, 0, f, 1, 3); dot(0, 1, f, 3); dot(1, 1, f === '#f5cf3d' || f === '#f4d442' ? '#c97f1e' : '#f7c53b'); dot(1, 3, s.g[0], 1, 2);
     }
-  }
-  return canvas;
+  } };
+
+  return {
+    canvas,
+    update(world) {
+      let x0 = W, y0 = H, x1 = 0, y1 = 0;
+      for (let i = 0; i < W * H; i++) {
+        if (world.mat[i] === mat[i]) continue;
+        const x = i % W, y = Math.floor(i / W);
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+      }
+      if (x1 === 0) return;
+      mat = world.mat.slice();
+      masks = readMasks();
+      // Deux tuiles de marge : la portée des arrondis et des ombres.
+      x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(W, x1 + 2); y1 = Math.min(H, y1 + 2);
+      classify(x0, y0, x1, y1);
+      const [px0, py0, px1, py1] = [x0, y0, x1, y1].map((v) => v * TILE);
+      colour(px0, py0, px1, py1);
+      ctx.putImageData(image, 0, 0, px0, py0, px1 - px0, py1 - py0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px0, py0, px1 - px0, py1 - py0);
+      ctx.clip();
+      decorate(world, px0, py0, px1, py1);
+      ctx.restore();
+    },
+  };
 }
 
 /** Assombrit une couleur ABGR. */

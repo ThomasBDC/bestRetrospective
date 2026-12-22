@@ -52,6 +52,21 @@ export interface Chiffre {
   legende: string;
 }
 
+/** Un objet posé à la main dans l'éditeur de carte. */
+export interface ElementCarte {
+  /** Un type du catalogue (src/modes/rpg/world/catalog.ts). */
+  type: string;
+  /** Tuile en haut à gauche de l'emprise au sol. */
+  x: number;
+  y: number;
+  /** Variante de dessin. */
+  v: number;
+  /** Panneau d'entrée : le mois annoncé, de 1 à 12. */
+  mois?: number;
+  /** id de l'événement qu'on découvre en examinant l'objet. */
+  evenement?: string;
+}
+
 export interface Retro {
   id: string;
   titre: string;
@@ -62,6 +77,10 @@ export interface Retro {
   /** Tous les événements, par ordre chronologique. */
   evenements: Evenement[];
   chiffres: Chiffre[];
+  /** Carte faite à la main (carte.json), ou null pour laisser le jeu tout placer. */
+  carte: ElementCarte[] | null;
+  /** Texte de retro.json tel quel : l'éditeur le modifie sans perdre ce qu'il ne connaît pas. */
+  source: string;
 }
 
 export const COIFFURES = ['court', 'long', 'casquette'] as const;
@@ -69,7 +88,7 @@ export type Coiffure = (typeof COIFFURES)[number];
 
 export const DECORS = [
   'tableau', 'gateau', 'cadeau', 'maison', 'tente', 'feu', 'valise', 'avion', 'train', 'voiture', 'velo',
-  'bateau', 'scene', 'trophee', 'fusee', 'ordinateur', 'livre', 'table', 'coeur', 'landau', 'chat',
+  'bateau', 'scene', 'trophee', 'fusee', 'ordinateur', 'livre', 'table', 'coeur', 'landau', 'chat', 'stade', 'cravate',
 ] as const;
 export type Decor = (typeof DECORS)[number];
 

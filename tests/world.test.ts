@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DECORS, type Decor, type Retro } from '../src/retro/types';
 import { parseRetro } from '../src/retro/load';
-import { buildWorld, findPath, H, landingTile, reachableTiles, W, zoneAt, type World } from '../src/modes/rpg/world/world';
+import { buildWorld, findPath, H, landingTile, Mat, reachableTiles, toCarte, W, zoneAt, type World } from '../src/modes/rpg/world/world';
 
 function retroWith(perMonth: (m: number) => number, decor: (i: number) => Decor = (i) => DECORS[i % DECORS.length]): Retro {
   let i = 0;
@@ -51,5 +51,46 @@ describe('monde', () => {
       expect(allowed[t.y * W + t.x]).toBe(1);
       expect(d(t.x, t.y)).toBe(min);
     }
+  });
+
+  describe('carte faite à la main', () => {
+    const retro = retroWith(() => 3), origin = buildWorld(retro), carte = toCarte(origin, retro);
+    const key = (t: { kind: string; x: number; y: number }) => `${t.kind} ${t.x},${t.y}`;
+
+    it("reprendre la carte automatique telle quelle redonne le même monde", () => {
+      const again = buildWorld({ ...retro, carte }), solid = (w: World) => w.things.filter((t) => t.kind !== 'npc').map(key);
+      expect(solid(again)).toEqual(solid(origin));
+      expect(again.unreachable).toEqual([]);
+      expect(unreachable(again)).toEqual([]);
+      const soil = (w: World) => w.mat.reduce((n, m) => n + (m === Mat.Soil ? 1 : 0), 0);
+      expect(soil(again)).toBe(soil(origin));
+    });
+
+    it("n'importe quel objet peut porter un événement, et on peut le rejoindre", () => {
+      const e = retro.evenements[4], linked = carte.filter((c) => c.evenement !== e.id).map((c) => (c.type === 'fountain' ? { ...c, evenement: e.id } : c));
+      const world = buildWorld({ ...retro, carte: linked });
+      expect(world.things.filter((t) => t.event === 4 && t.role === 'event').map((t) => t.kind)).toEqual(['fountain']);
+      expect(unreachable(world)).toEqual([]);
+    });
+
+    it('un événement sans objet est placé tout seul, sauf dans l’éditeur', () => {
+      const bare = carte.filter((c) => c.type === 'sign' || c.type === 'summary');
+      const world = buildWorld({ ...retro, carte: bare });
+      expect(new Set(world.things.filter((t) => t.role === 'event').map((t) => t.event)).size + world.unplaced.length).toBe(retro.evenements.length);
+      expect(unreachable(world)).toEqual([]);
+      expect(buildWorld({ ...retro, carte: bare }, false).things.some((t) => t.role === 'event')).toBe(false);
+    });
+
+    it('un fichier incomplet ou incohérent ne casse rien', () => {
+      const world = buildWorld({ ...retro, carte: [
+        { type: 'licorne', x: 3, y: 3, v: 0 }, { type: 'gateau', x: 500, y: 2, v: 0 }, { type: 'gateau', x: 20, y: 5, v: 0, evenement: 'inconnu' },
+        { type: 'velo', x: 20, y: 5, v: 0 }, { type: 'bateau', x: 34, y: 39, v: 0, evenement: retro.evenements[0].id },
+      ] });
+      expect(world.spawns).toHaveLength(12);
+      expect(world.things.filter((t) => t.role === 'sign')).toHaveLength(12);
+      expect(world.things.filter((t) => t.role === 'summary')).toHaveLength(1);
+      expect(world.things.find((t) => t.kind === 'gateau' && t.x === 20)!.role).toBeUndefined();
+      expect(world.unreachable).toEqual([0]);
+    });
   });
 });

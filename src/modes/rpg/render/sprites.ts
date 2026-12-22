@@ -46,6 +46,13 @@ const FOREST: { k: TreeKind; g: string; snow?: boolean }[][] = [
   [{ k: 'fir', g: 'winter', snow: true }, { k: 'fir', g: 'winter', snow: true }],
 ];
 
+/** Essences qu'on choisit une par une dans l'éditeur, quel que soit le mois. */
+const TREES: Record<string, { k: TreeKind; g: string; snow?: boolean }> = {
+  sapin: { k: 'fir', g: 'pine' }, sapinNeige: { k: 'fir', g: 'winter', snow: true }, arbreVert: { k: 'round', g: 'may' },
+  cerisier: { k: 'blossom', g: 'blossom' }, palmier: { k: 'palm', g: 'june' }, peuplier: { k: 'poplar', g: 'june' },
+  arbreRouge: { k: 'round', g: 'red' }, arbreOrange: { k: 'round', g: 'orange' }, arbreJaune: { k: 'round', g: 'yellow' }, arbreNu: { k: 'bare', g: '' },
+};
+
 function tree(kind: TreeKind, tone: string[], snow: boolean, seed: number): Pix {
   const p = new Pix(36, 48);
   const trunk = (x: number, y: number, w: number, h: number) => p.rect(x, y, w, h, '#8a5e43').rect(x + w - 2, y, 2, h, '#674433').rect(x, y, 1, h, '#a97a57');
@@ -355,6 +362,39 @@ const DECOR_ART: Record<Decor, () => Sprite> = {
     p.line(25, 26, 28, 18 - f, c, 3).rect(27, 15 - f, 3, 3, CREAM).rect(23, 19, 3, 1, darker(c)).rect(23, 22, 3, 1, darker(c));
     return p.outline().shadow(16, 30, 12, 1.8);
   }),
+  stade: () => anim(2, 2, (f) => {
+    const p = new Pix(76, 62), shirts = [RED, CREAM, BLUE, GOLD, '#ffffff', '#33406a'];
+    // Projecteurs du fond, puis le mur extérieur, plus haut devant.
+    for (const x of [9, 65]) p.rect(x, 8, 2, 24, '#8d93ab').rect(x - 4, 3, 10, 6, '#5b6484').rect(x - 3, 4, 8, 1, '#fff6c9').rect(x - 3, 6, 8, 1, '#fff6c9');
+    p.ell(38, 40, 35, 17, '#aeb6cc').rect(3, 28, 71, 12, '#aeb6cc').ell(38, 28, 35, 17, '#e3e8f5');
+    // Tribunes : un spectateur tous les deux pixels, qui change de place d'une image à l'autre.
+    p.ell(38, 28, 33, 15, '#4a5578');
+    for (let y = 14; y < 43; y += 2) for (let x = 6; x < 71; x += 2) {
+      if (((x - 38) / 32) ** 2 + ((y - 28) / 14) ** 2 < 1) p.px(x + ((y >> 1) % 2), y + ((x * 7 + y * 3) % 5 === f ? -1 : 0), shirts[(x * 5 + y * 11 + (x * y) % 7) % 6]);
+    }
+    // Pelouse tondue en bandes et ses lignes.
+    p.ell(38, 28, 23, 9.5, '#c9704a').rect(20, 21, 37, 15, '#5fb04f');
+    for (let x = 20; x < 57; x += 8) p.rect(x, 21, 4, 15, '#7cc564');
+    p.rect(21, 22, 35, 1, '#ffffff').rect(21, 34, 35, 1, '#ffffff').rect(21, 22, 1, 13, '#ffffff').rect(55, 22, 1, 13, '#ffffff').rect(38, 22, 1, 13, '#ffffff');
+    p.rect(22, 26, 4, 1, '#ffffff').rect(22, 30, 4, 1, '#ffffff').rect(25, 26, 1, 5, '#ffffff').rect(51, 26, 4, 1, '#ffffff').rect(51, 30, 4, 1, '#ffffff').rect(51, 26, 1, 5, '#ffffff');
+    p.rect(37, 25, 3, 1, '#ffffff').rect(37, 31, 3, 1, '#ffffff').rect(35, 27, 1, 3, '#ffffff').rect(41, 27, 1, 3, '#ffffff');
+    // Façade : arches et grande entrée.
+    for (const [x, y] of [[8, 41], [16, 45], [24, 47], [49, 47], [57, 45], [65, 41]]) p.rect(x, y, 4, 7, '#5b6484').rect(x + 1, y - 1, 2, 1, '#5b6484');
+    p.rect(31, 43, 15, 4, RED).rect(33, 44, 11, 1, CREAM).rect(33, 48, 11, 8, '#33384f').rect(38, 48, 1, 8, '#8d93ab');
+    return p.outline().shadow(38, 56, 36, 4);
+  }, { x: 38, y: 24, r: 46, c: '#7a6a2c' }),
+  cravate: () => {
+    const p = new Pix(32, 44), c = '#c8344a';
+    p.rect(8, 37, 16, 5, '#5b6076').rect(8, 37, 16, 1, '#8d93ab');
+    p.poly([[13, 11], [19, 11], [23, 29], [16, 37], [9, 29]], c);
+    // Rayures en biais, seulement sur le tissu.
+    for (let y = 11; y < 37; y++) for (let x = 8; x < 24; x++) if (p.get(x, y) && (x + y) % 8 < 2) p.px(x, y, GOLD);
+    for (let y = 12; y < 36; y++) for (let x = 23; x > 8; x--) if (p.get(x, y)) { p.px(x, y, darker(c)); break; }
+    p.poly([[11, 4], [21, 4], [19, 11], [13, 11]], lighter(c, 0.12)).rect(13, 10, 6, 1, darker(c, 0.4)).rect(13, 5, 2, 3, lighter(c, 0.5));
+    // Col de chemise.
+    p.poly([[4, 2], [12, 2], [14, 5], [8, 12]], '#ffffff').poly([[28, 2], [20, 2], [18, 5], [24, 12]], '#dfe6f3').rect(11, 1, 10, 2, '#c9d3e8');
+    return still(p.outline().shadow(16, 41, 12, 2));
+  },
 };
 
 /** Dessine chaque sprite une seule fois, à la demande. */
@@ -368,7 +408,9 @@ export function createSprites() {
   const snowy = (z: number) => z === 0 || z === 11;
   const spriteFor = (t: Thing): Sprite => {
     const z = t.zone, v = t.variant;
-    if (t.role === 'event') return memo(t.kind, DECOR_ART[t.kind as Decor]);
+    if (t.kind in DECOR_ART) return memo(t.kind, DECOR_ART[t.kind as Decor]);
+    const own = TREES[t.kind];
+    if (own) return memo(`${t.kind}-${v % 3}`, () => still(tree(own.k, GREENS[own.g] ?? [], !!own.snow, v % 3)));
     switch (t.kind) {
       case 'tree': {
         const pick = FOREST[z][v % FOREST[z].length], seed = v % 3;

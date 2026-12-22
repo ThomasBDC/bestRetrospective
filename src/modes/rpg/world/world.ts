@@ -1,5 +1,5 @@
-import type { Retro } from '../../../retro/types';
-import { DECOR_SIZE } from './catalog';
+import type { ElementCarte, Retro } from '../../../retro/types';
+import { ASSET, DECOR_SIZE, FLAVOR, footprint, type Asset } from './catalog';
 import { noiseField, rng } from './noise';
 
 export const TILE = 16;
@@ -21,6 +21,8 @@ export interface Thing {
   event?: number;
   /** Indice dans evenement.paroles. */
   parole?: number;
+  /** Indice dans retro.carte, pour les objets posés à la main. */
+  element?: number;
 }
 
 export interface Decal { kind: string; x: number; y: number; variant: number }
@@ -39,6 +41,8 @@ export interface World {
   route: Tile[];
   /** Souvenirs qui n'ont pas trouvé de place au sol : le panneau du mois et le carnet y donnent accès. */
   unplaced: number[];
+  /** Souvenirs posés à la main qu'on ne peut pas rejoindre à pied. */
+  unreachable: number[];
 }
 
 /** Le chemin serpente : janvier→avril vers la droite, mai→août vers la gauche, septembre→décembre vers la droite. */
@@ -65,20 +69,13 @@ export function pathY(row: number, x: number): number {
   return row === 0 ? 10 + wave : row === 1 ? Math.round(28 + wave - 2 * beach(x)) : 49 + wave;
 }
 
-export function buildWorld(retro: Retro): World {
-  const mat = new Uint8Array(W * H);
-  const solid = new Uint8Array(W * H);
-  /** Tuiles où plus rien de solide ne doit être posé. */
-  const kept = new Uint8Array(W * H);
-  const thingAt = new Int16Array(W * H).fill(-1);
-  const things: Thing[] = [];
-  const decals: Decal[] = [];
-  const unplaced: number[] = [];
-  const rand = rng(2026);
-  const n = noiseField(7, 8);
-  const at = (x: number, y: number) => y * W + x;
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
+const at = (x: number, y: number) => y * W + x;
+const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
 
+/** Le relief et le chemin principal : la partie du monde qui ne change jamais. */
+export function buildTerrain(): { mat: Uint8Array; route: Tile[] } {
+  const mat = new Uint8Array(W * H);
+  const n = noiseField(7, 8);
   // ——— Relief : falaise entre les rangées 1 et 2, mer entre les rangées 2 et 3 ———
   for (let x = 0; x < W; x++) {
     const top = n(x * 2, 9) > 0.5 ? 18 : 19;
@@ -130,6 +127,32 @@ export function buildWorld(retro: Retro): World {
   along(2, WEST, 98);
   // Le ponton de la plage.
   for (let y = 32; y <= 37; y++) if (mat[at(46, y)] === Mat.Water || mat[at(46, y)] === Mat.Sand) mat[at(46, y)] = Mat.Deck;
+  return { mat, route };
+}
+
+/** Un objet peut-il tenir ici ? Le chemin principal, la falaise et l'eau restent libres. */
+export function fitsTerrain(terrain: Uint8Array, a: Asset, x: number, y: number): boolean {
+  if (!inside(x, y) || !inside(x + a.w - 1, y + a.h - 1)) return false;
+  return footprint(a, x, y).every((c) => {
+    const m = terrain[at(c.x, c.y)];
+    return m === Mat.Ground || m === Mat.Sand || m === Mat.Ice || m === Mat.Plaza || (m === Mat.Water && !!a.eau);
+  });
+}
+
+/** Le monde du jeu. `auto` place les événements qui n'ont pas d'objet sur la carte faite à la main. */
+export function buildWorld(retro: Retro, auto = true): World {
+  const { mat, route } = buildTerrain();
+  const terrain = mat.slice();
+  const { carte } = retro;
+  const solid = new Uint8Array(W * H);
+  /** Tuiles où plus rien de solide ne doit être posé. */
+  const kept = new Uint8Array(W * H);
+  const thingAt = new Int16Array(W * H).fill(-1);
+  const things: Thing[] = [];
+  const decals: Decal[] = [];
+  const unplaced: number[] = [], unreachable: number[] = [];
+  const rand = rng(2026);
+  const n = noiseField(7, 8);
 
   const isPath = (i: number) => mat[i] === Mat.Path || mat[i] === Mat.Deck || mat[i] === Mat.Stairs || mat[i] === Mat.Plaza;
   for (let i = 0; i < W * H; i++) {
@@ -141,10 +164,11 @@ export function buildWorld(retro: Retro): World {
   const put = (kind: string, x: number, y: number, w = 1, h = 1, extra: Partial<Thing> = {}): Thing => {
     const t: Thing = { kind, x, y, w, h, zone: zoneAt(x, y), variant: Math.floor(rand() * 1e6), ...extra };
     const id = things.push(t) - 1;
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
-      solid[at(i, j)] = 1;
-      kept[at(i, j)] = 1;
-      if (t.role) thingAt[at(i, j)] = id;
+    const cells = footprint(ASSET.get(kind) ?? { type: kind, nom: '', groupe: 'Souvenirs', w, h }, x, y);
+    for (const c of cells) {
+      solid[at(c.x, c.y)] = 1;
+      kept[at(c.x, c.y)] = 1;
+      if (t.role) thingAt[at(c.x, c.y)] = id;
     }
     return t;
   };
@@ -181,58 +205,87 @@ export function buildWorld(retro: Retro): World {
   };
   const lamp = (x: number, y: number) => { if (free(x, y, 1, 1)) { put('lamp', x, y); keep(x, y - 2, 1, 2); } };
 
-  // Bords du monde et haies entre les mois : on ne passe que par le chemin.
-  for (let x = 0; x < W; x += 2) { tree(x, 1, true); tree(x, H - 1, true); }
-  for (const x of [0, W - 2]) for (let y = 3; y < H; y += 2) tree(x, y, true);
-  for (let i = 0; i < W * H; i++) {
-    const x = i % W, y = Math.floor(i / W);
-    if ((x < 2 || x >= W - 2 || y < 2 || y >= H - 1) && !isPath(i)) solid[i] = 1;
-  }
-  for (let row = 0; row < 3; row++) for (const x of [ZW, ZW * 2, ZW * 3]) {
-    const gate = pathY(row, x);
-    for (let y = row * ZH + 1; y < (row + 1) * ZH; y++) {
-      if (Math.abs(y - gate - 0.5) < 3) continue;
-      if ((y & 1) === 1) tree(x - 1, y, true);
-      for (const i of [x - 1, x]) if (mat[at(i, y)] !== Mat.Sand) solid[at(i, y)] = 1;
+  const sealEdges = () => {
+    for (let i = 0; i < W * H; i++) {
+      const x = i % W, y = Math.floor(i / W);
+      if ((x < 2 || x >= W - 2 || y < 2 || y >= H - 1) && !isPath(i)) solid[i] = 1;
     }
-  }
+  };
+  if (!carte) {
+    // Bords du monde et haies entre les mois : on ne passe que par le chemin.
+    for (let x = 0; x < W; x += 2) { tree(x, 1, true); tree(x, H - 1, true); }
+    for (const x of [0, W - 2]) for (let y = 3; y < H; y += 2) tree(x, y, true);
+    sealEdges();
+    for (let row = 0; row < 3; row++) for (const x of [ZW, ZW * 2, ZW * 3]) {
+      const gate = pathY(row, x);
+      for (let y = row * ZH + 1; y < (row + 1) * ZH; y++) {
+        if (Math.abs(y - gate - 0.5) < 3) continue;
+        if ((y & 1) === 1) tree(x - 1, y, true);
+        for (const i of [x - 1, x]) if (mat[at(i, y)] !== Mat.Sand) solid[at(i, y)] = 1;
+      }
+    }
 
-  // ——— Repères de chaque mois ———
-  landmark('cottage', 5, 5, 4, 2);
-  landmark('snowman', 15, 15);
-  landmark('stall', 32, 5, 3, 1);
-  landmark('stall', 48, 15, 3, 1);
-  for (let x = 31; x < 54; x += 6) { const y = pathY(0, x) - 2; if (free(x, y, 6, 1)) { put('garland', x, y); solid[at(x + 5, y)] = 1; keep(x, y, 6, 1); } }
-  field('sprout', 72, 14, 7, 3);
-  field('tulip', 87, 14, 8, 3);
-  landmark('fountain', 88, 32, 3, 2);
-  put('bench', 86, 33, 1, 1); put('bench', 92, 33, 1, 1);
-  field('lavender', 71, 32, 8, 3, 1);
-  landmark('kiosk', 74, 23, 4, 2);
-  for (const [x, y] of [[34, 31], [40, 32], [50, 31]]) if (free(x, y, 1, 1)) put('parasol', x, y);
-  put('boat', 43, 36, 3, 1, { role: 'flavor' });
-  put('campTent', 3, 25, 3, 1); put('campTent', 7, 23, 3, 1);
-  field('sunflower', 18, 33, 7, 2, 1, false);
-  field('vine', 3, 46, 8, 7, 2);
-  field('pumpkin', 45, 54, 7, 3, 2);
-  landmark('scarecrow', 42, 55);
-  landmark('cottage', 60, 43, 4, 2);
-  for (let x = 58; x < 83; x += 6) lamp(x, pathY(2, x) - 1);
-  put('summary', 99, 47, 4, 2, { role: 'summary' });
-  keep(97, 42, 8, 5);
-  for (const [x, y] of [[94, 46], [108, 46], [94, 54], [108, 54]]) lamp(x, y);
-  landmark('cottage', 87, 43, 4, 2);
-  put('bench', 96, 48); put('bench', 105, 48);
+    // ——— Repères de chaque mois ———
+    landmark('cottage', 5, 5, 4, 2);
+    landmark('snowman', 15, 15);
+    landmark('stall', 32, 5, 3, 1);
+    landmark('stall', 48, 15, 3, 1);
+    for (let x = 31; x < 54; x += 6) { const y = pathY(0, x) - 2; if (free(x, y, 6, 1)) { put('garland', x, y, 6, 1); keep(x, y, 6, 1); } }
+    field('sprout', 72, 14, 7, 3);
+    field('tulip', 87, 14, 8, 3);
+    landmark('fountain', 88, 32, 3, 2);
+    put('bench', 86, 33, 1, 1); put('bench', 92, 33, 1, 1);
+    field('lavender', 71, 32, 8, 3, 1);
+    landmark('kiosk', 74, 23, 4, 2);
+    for (const [x, y] of [[34, 31], [40, 32], [50, 31]]) if (free(x, y, 1, 1)) put('parasol', x, y);
+    put('boat', 43, 36, 3, 1, { role: 'flavor' });
+    put('campTent', 3, 25, 3, 1); put('campTent', 7, 23, 3, 1);
+    field('sunflower', 18, 33, 7, 2, 1, false);
+    field('vine', 3, 46, 8, 7, 2);
+    field('pumpkin', 45, 54, 7, 3, 2);
+    landmark('scarecrow', 42, 55);
+    landmark('cottage', 60, 43, 4, 2);
+    for (let x = 58; x < 83; x += 6) lamp(x, pathY(2, x) - 1);
+    put('summary', 99, 47, 4, 2, { role: 'summary' });
+    keep(97, 42, 8, 5);
+    for (const [x, y] of [[94, 46], [108, 46], [94, 54], [108, 54]]) lamp(x, y);
+    landmark('cottage', 87, 43, 4, 2);
+    put('bench', 96, 48); put('bench', 105, 48);
+  } else {
+    // ——— Carte faite à la main ———
+    sealEdges();
+    const used = new Uint8Array(W * H);
+    carte.forEach((c, element) => {
+      const a = ASSET.get(c.type);
+      const cells = a ? footprint(a, c.x, c.y) : [];
+      if (!a || !fitsTerrain(terrain, a, c.x, c.y) || cells.some((t) => used[at(t.x, t.y)])) return console.warn('carte.json : objet impossible à poser', c);
+      for (const t of cells) used[at(t.x, t.y)] = 1;
+      const event = c.evenement ? retro.evenements.findIndex((e) => e.id === c.evenement) : -1;
+      const role = c.type === 'sign' ? 'sign' : c.type === 'summary' ? 'summary' : event >= 0 ? 'event' : FLAVOR[c.type] ? 'flavor' : undefined;
+      put(c.type, c.x, c.y, a.w, a.h, {
+        role, element, variant: c.v,
+        ...(role === 'event' ? { event } : {}),
+        ...(role === 'sign' && c.mois ? { zone: c.mois - 1 } : {}),
+      });
+    });
+    // La terre labourée suit les cultures, et relie les rangs espacés d'une tuile.
+    const crop = new Map(things.filter((t) => ASSET.get(t.kind)?.terre).map((t) => [at(t.x, t.y), t.kind]));
+    for (let i = 0; i < W * H; i++) {
+      if (mat[i] === Mat.Ground && (crop.has(i) || (crop.has(i - W) && crop.get(i - W) === crop.get(i + W)))) { mat[i] = Mat.Soil; kept[i] = 1; }
+    }
+    if (!things.some((t) => t.role === 'summary')) put('summary', 99, 47, 4, 2, { role: 'summary' });
+  }
 
   // ——— Panneaux d'entrée ———
   const spawns: Tile[] = [];
   for (let m = 0; m < 12; m++) {
     const o = zoneOrigin(m), row = Math.floor(m / 4);
+    const mine = things.find((t) => t.role === 'sign' && t.zone === m);
     const [tx, ty] = m === 4 ? [EAST - 1, 23] : m === 8 ? [WEST - 1, 44]
       : row === 1 ? [o.x + ZW - 4, pathY(1, o.x + ZW - 4) - 1] : [o.x + 4, pathY(row, o.x + 4) - 1];
-    const spot = nearest(tx, ty, (x, y) => zoneAt(x, y) === m && free(x, y, 1, 1) && isPath(at(x, y + 1)))
+    const spot = mine ?? nearest(tx, ty, (x, y) => zoneAt(x, y) === m && free(x, y, 1, 1) && isPath(at(x, y + 1)))
       ?? nearest(tx, ty, (x, y) => zoneAt(x, y) === m && free(x, y, 1, 1))!;
-    put('sign', spot.x, spot.y, 1, 1, { role: 'sign', zone: m });
+    if (!mine) put('sign', spot.x, spot.y, 1, 1, { role: 'sign', zone: m });
     spawns.push(route.filter((p) => zoneAt(p.x, p.y) === m)
       .reduce((a, b) => (dist(b, spot.x, spot.y + 1) < dist(a, spot.x, spot.y + 1) ? b : a)));
   }
@@ -250,14 +303,26 @@ export function buildWorld(retro: Retro): World {
         for (let j = i; j !== -1; j = prev.get(j)!) { if (carve && mat[j] === Mat.Ground) mat[j] = Mat.Path; kept[j] = trod[j] = 1; }
         return true;
       }
-      for (const d of [W, -W, 1, -1]) if (!solid[i + d] && !prev.has(i + d)) { prev.set(i + d, i); queue.push(i + d); }
+      for (const d of [W, -W, 1, -1]) if (i + d >= 0 && i + d < W * H && !solid[i + d] && !prev.has(i + d)) { prev.set(i + d, i); queue.push(i + d); }
     }
     return false;
   };
   const hosts: { index: number; x: number; y: number; w: number }[] = [];
+  // Ceux de la carte d'abord : on trace un sentier jusqu'à eux, par-devant si possible.
+  const placed = new Set<number>();
+  for (const t of things.filter((x) => x.role === 'event')) {
+    const mid = t.x + (t.w >> 1), fronts: Tile[] = [{ x: mid, y: t.y + t.h }];
+    for (let i = 0; i < t.w; i++) fronts.push({ x: t.x + i, y: t.y + t.h });
+    for (let j = t.h - 1; j >= 0; j--) fronts.push({ x: t.x - 1, y: t.y + j }, { x: t.x + t.w, y: t.y + j });
+    for (let i = 0; i < t.w; i++) fronts.push({ x: t.x + i, y: t.y - 1 });
+    placed.add(t.event!);
+    if (fronts.some((f) => inside(f.x, f.y) && joinRoad(f))) hosts.push({ index: t.event!, x: t.x, y: t.y + t.h - 1, w: t.w });
+    else unreachable.push(t.event!);
+    keep(t.x - 1, t.y - 1, t.w + 2, t.h + 2);
+  }
   for (const month of retro.mois) {
     const o = zoneOrigin(month.index), row = Math.floor(month.index / 4);
-    const list = month.evenements;
+    const list = auto ? month.evenements.filter((e) => !placed.has(retro.evenements.indexOf(e))) : [];
     list.forEach((e, k) => {
       const index = retro.evenements.indexOf(e);
       const [w, h] = DECOR_SIZE[e.decor];
@@ -291,26 +356,29 @@ export function buildWorld(retro: Retro): World {
   for (const { index, x: hx, y, w } of hosts) {
     retro.evenements[index].paroles.slice(0, 2).forEach((_, p) => {
       const x = p === 0 ? hx + w : hx - 1, i = at(x, y);
-      if (solid[i] || trod[i] || isPath(i)) return;
+      if (!inside(x, y) || solid[i] || trod[i] || isPath(i)) return;
       solid[i] = 1;
-      if ([[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]].some(([a, b]) => joinRoad({ x: a, y: b }, false))) put('npc', x, y, 1, 1, { role: 'npc', event: index, parole: p });
+      if ([[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]].some(([a, b]) => inside(a, b) && joinRoad({ x: a, y: b }, false))) put('npc', x, y, 1, 1, { role: 'npc', event: index, parole: p });
       else solid[i] = 0;
     });
   }
 
   // ——— Végétation ———
-  const DENSITY = [0.3, 0.2, 0.22, 0.4, 0.22, 0.14, 0.14, 0.4, 0.16, 0.5, 0.3, 0.28];
-  for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 3; x++) {
-    const m = zoneAt(x, y), grove = n(x * 5, y * 5 + 40);
-    if (grove > 0.45 && rand() < DENSITY[m] && (mat[at(x, y)] !== Mat.Sand || rand() < 0.3)) tree(x, y);
-  }
-  for (let y = 2; y < H - 1; y++) for (let x = 2; x < W - 2; x++) {
-    if (rand() < 0.035 && free(x, y, 1, 1)) put(rand() < 0.65 ? 'bush' : 'rock', x, y);
+  if (!carte) {
+    const DENSITY = [0.3, 0.2, 0.22, 0.4, 0.22, 0.14, 0.14, 0.4, 0.16, 0.5, 0.3, 0.28];
+    for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 3; x++) {
+      const m = zoneAt(x, y), grove = n(x * 5, y * 5 + 40);
+      if (grove > 0.45 && rand() < DENSITY[m] && (mat[at(x, y)] !== Mat.Sand || rand() < 0.3)) tree(x, y);
+    }
+    for (let y = 2; y < H - 1; y++) for (let x = 2; x < W - 2; x++) {
+      if (rand() < 0.035 && free(x, y, 1, 1)) put(rand() < 0.65 ? 'bush' : 'rock', x, y);
+    }
   }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const m = mat[at(x, y)];
     if (m !== Mat.Ground && m !== Mat.Sand) continue;
-    const patch = n(x * 9 + 30, y * 9);
+    // Un tirage par tuile : modifier un endroit ne change pas les fleurs d'ailleurs.
+    const rand = rng(at(x, y) + 9000), patch = n(x * 9 + 30, y * 9);
     const count = m === Mat.Sand ? (rand() < 0.16 ? 1 : 0) : patch > 0.58 ? 3 : rand() < 0.45 ? 1 : 0;
     for (let k = 0; k < count; k++) {
       decals.push({
@@ -319,7 +387,18 @@ export function buildWorld(retro: Retro): World {
       });
     }
   }
-  return { mat, solid, thingAt, things, decals, spawns, route, unplaced };
+  return { mat, solid, thingAt, things, decals, spawns, route, unplaced, unreachable };
+}
+
+/** Les objets d'un monde sous forme de carte modifiable. */
+export function toCarte(world: World, retro: Retro): ElementCarte[] {
+  return world.things.filter((t) => t.role !== 'npc').map((t) => ({
+    type: t.kind, x: t.x, y: t.y,
+    // 12 : multiple commun de tous les nombres de variantes, le dessin reste donc le même.
+    v: t.variant % 12,
+    ...(t.role === 'sign' ? { mois: t.zone + 1 } : {}),
+    ...(t.role === 'event' ? { evenement: retro.evenements[t.event!].id } : {}),
+  }));
 }
 
 const dist = (p: Tile, x: number, y: number) => Math.abs(p.x - x) + Math.abs(p.y - y);

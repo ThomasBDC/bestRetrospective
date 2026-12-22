@@ -41,11 +41,33 @@ npm run build    # fabriquer le site statique dans dist/
 }
 ```
 
-- **`decor`** : l'objet qui représente l'événement dans le jeu. Au choix : `tableau` (par défaut, montre la photo en miniature), `gateau`, `cadeau`, `maison`, `tente`, `feu`, `valise`, `avion`, `train`, `voiture`, `velo`, `bateau`, `scene`, `trophee`, `fusee`, `ordinateur`, `livre`, `table`, `coeur`, `landau`, `chat`.
+- **`decor`** : l'objet qui représente l'événement dans le jeu. Au choix : `tableau` (par défaut, montre la photo en miniature), `gateau`, `cadeau`, `maison`, `tente`, `feu`, `valise`, `avion`, `train`, `voiture`, `velo`, `bateau`, `scene`, `trophee`, `fusee`, `ordinateur`, `livre`, `table`, `coeur`, `landau`, `chat`, `stade`, `cravate`.
 - **`personnages`** : on choisit l'un d'eux pour jouer. `coiffure` : `court`, `long` ou `casquette`. Ceux qui ont une phrase dans `paroles` attendent à côté de l'événement (deux au maximum par événement).
 - **`chiffres`** : les grands nombres du bilan, au pied de la grande horloge de décembre.
 
 Une erreur dans le fichier s'affiche à l'ouverture, avec la liste de tout ce qu'il faut corriger.
+
+## Construire la carte et modifier les événements
+
+Sans rien faire, le jeu place les souvenirs et le décor tout seul. Pour choisir :
+
+```
+npm run dev      # puis « Modifier la carte » sur l'écran titre, ou ?mode=editeur
+```
+
+- **Poser** : glisser un objet de la palette sur la carte, ou cliquer dessus puis cliquer sur la carte autant de fois qu'on veut (Échap pour arrêter).
+- **Déplacer** : glisser l'objet, ou les flèches du clavier. Glisser le sol déplace la vue, la molette zoome.
+- **Relier à un événement** : cliquer sur l'objet et choisir l'événement, ou glisser l'événement depuis la liste de droite sur un objet. Lâché sur un sol libre, il y pose son propre objet.
+- **Modifier un événement** : le crayon à côté de son nom, dans la liste de droite. Titre, dates, lieu, texte, objet, photos et phrases des personnages. « Ajouter » en crée un nouveau, dans le mois affiché.
+- **Retirer** : Suppr. **Annuler / rétablir** : Ctrl+Z / Ctrl+Y. **Enregistrer** : Ctrl+S.
+
+« Enregistrer » écrit `carte.json` et `retro.json` dans `public/retros/<nom>/`, seulement ceux qui ont changé. Les photos ajoutées vont tout de suite dans `photos/`, réduites à 1800 px et sans leurs données cachées (lieu, appareil). Cela ne marche qu'en local : sur le site publié, l'éditeur propose seulement de télécharger les deux fichiers. Supprimer `carte.json` rend la carte automatique.
+
+Tant que ce n'est pas enregistré, un brouillon reste dans le navigateur et revient à la prochaine ouverture.
+
+Un événement sans objet sur la carte est placé tout seul, donc on peut en ajouter dans `retro.json` après coup. L'éditeur donne un `"id"` à chaque événement quand il écrit `retro.json` : c'est lui qui fait le lien avec la carte. Sans `id`, le lien se fait par la date et le titre, et se perd si on les change à la main.
+
+Le relief, l'eau et le chemin principal ne se modifient pas ; les petits chemins vers les événements se tracent tout seuls.
 
 ## Ajouter un mode d'affichage
 
@@ -56,3 +78,5 @@ Un mode est un dossier `src/modes/<id>/` dont `index.ts` exporte `mount(root, re
 - `world/` : la carte, le chemin et le placement automatique des souvenirs. Sans dépendance au navigateur, donc testable.
 - `render/` : tous les graphismes, dessinés par le code. Aucun fichier d'image externe.
 - `ui/` : boîte de dialogue, photos, carnet.
+
+L'éditeur (`src/modes/editeur/`) réutilise le monde et les graphismes du jeu. Un nouvel objet s'ajoute dans `world/catalog.ts` et `render/sprites.ts` : il apparaît alors dans la palette.
